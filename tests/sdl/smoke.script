@@ -1,0 +1,23 @@
+# headless smoke script
+wait 2
+shot start
+press right 10
+press down 5
+press a
+wait 3
+down left
+wait 4
+up left
+press menu
+wait 5
+move 300 200
+click 320 240
+crank 30
+wait 2
+shot clicked
+cmd sound
+cmd music
+wait 3
+shot moved
+log done
+quit

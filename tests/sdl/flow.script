@@ -1,0 +1,29 @@
+# title -> tourist -> enter -> story -> room -> panel -> question
+wait 20
+shot title
+press a
+wait 10
+press up
+wait 5
+press a
+wait 5
+press down
+press down
+wait 5
+press a
+wait 10
+shot enter
+press a
+wait 10
+press a
+wait 10
+shot room
+press b
+wait 10
+shot panel
+press b
+wait 10
+press a
+wait 10
+shot question
+quit

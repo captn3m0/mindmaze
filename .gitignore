@@ -1,0 +1,6 @@
+/build/
+/orig/
+/re/
+*.pdx
+__pycache__/
+/.pages/

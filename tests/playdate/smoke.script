@@ -1,0 +1,27 @@
+# Boots the stub core, moves the box, presses A and B, cranks, uses the menu
+wait 3
+shot start
+down right
+wait 20
+up right
+down down
+wait 20
+up down
+shot moved
+press a 3
+wait 2
+press b 3
+crank 90
+wait 1
+crankby 45
+wait 1
+menu "Audio" 1
+menu "Audio" 2
+menu "Audio" 0
+wait 3
+menu "Restart"
+wait 2
+lock
+unlock
+shot end
+quit
