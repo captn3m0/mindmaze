@@ -19,7 +19,7 @@ $(WEB_HTML): $(SDL_SRCS) $(SDL_HDRS) $(CORE_SRCS) $(CORE_HDRS) src/sdl/web/shell
 	$(Q)rm -f $(WEB_OUT)/pack/.stamp
 	$(Q)if command -v optipng >/dev/null; then find $(WEB_OUT)/pack -name '*.png' -exec optipng -quiet -o5 -strip all {} +; else echo 'optipng not found, skipping'; fi
 	$(Q)command -v ffmpeg >/dev/null || { echo "ffmpeg not found (needed for web OGG audio)"; exit 1; }
-	$(Q)for f in $(WEB_OUT)/pack/snd/*.wav $(WEB_OUT)/pack/mus/*.wav; do ffmpeg -loglevel error -y -i $$f -c:a libvorbis -q:a 3 $${f%.wav}.ogg && rm $$f || exit 1; done
+	$(Q)for f in $(WEB_OUT)/pack/snd/*.wav $(WEB_OUT)/pack/mus/*.wav; do ffmpeg -loglevel error -y -i $$f -fflags +bitexact -flags:a +bitexact -c:a libvorbis -q:a 3 $${f%.wav}.ogg && rm $$f || exit 1; done
 	$(Q)uv run tools/web_manifest.py $(WEB_OUT)
 
 run-web: $(WEB_HTML)
