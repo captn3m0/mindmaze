@@ -70,6 +70,7 @@ void plat_fill_rect(int x, int y, int w, int h, Color c);
 void plat_frame_rect(int x, int y, int w, int h, int thickness, Color c);
 void plat_line(int x0, int y0, int x1, int y1, int thickness, Color c);
 void plat_set_cursor(int clickable);
+void plat_open_url(const char *url);
 void plat_set_clip(int x, int y, int w, int h);
 void plat_clear_clip(void);
 

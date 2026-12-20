@@ -16,6 +16,7 @@ void plat_line(int x0, int y0, int x1, int y1, int t, Color c) { (void)x0; (void
 void plat_set_clip(int x, int y, int w, int h) { (void)x; (void)y; (void)w; (void)h; }
 void plat_clear_clip(void) {}
 void plat_set_cursor(int c) { (void)c; }
+void plat_open_url(const char *u) { (void)u; }
 int plat_font_height(FontId f) { (void)f; return 12; }
 int plat_text_width(FontId f, const char *s, int len) { (void)f; int n = 0; for (int i = 0; len < 0 ? s[i] : i < len; i++) n += 6; return n; }
 void plat_draw_text(FontId f, const char *s, int len, int x, int y, Color c) { (void)f; (void)s; (void)len; (void)x; (void)y; (void)c; }

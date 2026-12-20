@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include "game_int.h"
@@ -8,7 +9,7 @@ Player party[MAX_PARTY];
 int nparty, turn;
 
 typedef enum { S_TITLE, S_ROSTER, S_NAME, S_STORY, S_ROOM, S_QUESTION, S_ERROR } State;
-typedef enum { A_NONE, A_RETRY, A_WALK, A_CLOSE, A_PASS, A_NEW_FLOOR, A_ENDING, A_FINISHED, A_START, A_DELETE } Action;
+typedef enum { A_NONE, A_RETRY, A_WALK, A_CLOSE, A_PASS, A_NEW_FLOOR, A_ENDING, A_FINISHED, A_START, A_DELETE, A_ARTICLE } Action;
 
 static State state;
 static int panel_open;
@@ -161,6 +162,13 @@ static void remove_player(int index)
     if (turn >= nparty) turn = 0;
 }
 
+// painting subject order in the exe (0x51d1c8) mapped to the internal category order
+static int painting_cat(int subject)
+{
+    static const int map[9] = { 1, 2, 0, 4, 5, 6, 7, 8, 3 };
+    return map[subject % 9];
+}
+
 static void run_action(Action a, int arg)
 {
     Player *p = current();
@@ -200,6 +208,17 @@ static void run_action(Action a, int arg)
         remove_player(turn);
         state = nparty ? S_ROOM : S_TITLE;
         break;
+    case A_ARTICLE: {
+        char url[256] = "https://en.wikipedia.org/wiki/Special:Search?search=";
+        size_t n = strlen(url);
+        for (const char *c = gd.cats[painting_cat(arg)]; *c && n + 4 < sizeof url; c++) {
+            if (isalnum((unsigned char)*c)) url[n++] = *c;
+            else n += (size_t)snprintf(url + n, 4, *c == ' ' ? "+" : "%%%02X", (unsigned char)*c);
+        }
+        url[n] = 0;
+        plat_open_url(url);
+        break;
+    }
     case A_START:
         state = S_ROOM;
         audio_ambient(1);
@@ -767,6 +786,11 @@ static void screen_room(const PlatInput *in, int interactive)
         }
     } else if (click == DIR_STAIRS) {
         stairs(p);
+    } else if (click >= PAINTING_FIRST && click < PAINTING_FIRST + 9) {
+        char buf[192];
+        snprintf(buf, sizeof buf, "Would you like to see an article about %s?", gd.cats[painting_cat(click - PAINTING_FIRST)]);
+        show_msg(buf, NULL, A_ARTICLE, click - PAINTING_FIRST);
+        msg.cancelable = 1;
     } else if (click == ATRIUM_ID) {
         audio_mode(MUSIC_ENDING);
         speak(FINAL_SPEAKER, A_ENDING);

@@ -135,6 +135,7 @@ void plat_line(int x0, int y0, int x1, int y1, int t, Color c)
 void plat_set_clip(int x, int y, int w, int h) { pd->graphics->setClipRect(x, y, w, h); }
 void plat_clear_clip(void) { pd->graphics->clearClipRect(); }
 void plat_set_cursor(int clickable) { (void)clickable; }
+void plat_open_url(const char *url) { (void)url; }
 
 static LCDFont *use_font(FontId f)
 {

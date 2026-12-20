@@ -30,6 +30,7 @@ enum {
     W_TITLE = 700,
     W_STORY = 701,
     ATRIUM_ID = 0x1e,
+    PAINTING_FIRST = 0x1f,
     FINAL_SPEAKER = 29
 };
 

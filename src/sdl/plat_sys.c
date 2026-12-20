@@ -10,6 +10,11 @@
 
 Backend sdl_be;
 
+void plat_open_url(const char *url)
+{
+    if (!sdl_be.headless) SDL_OpenURL(url);
+}
+
 char *sdl_pack_path(const char *rel)
 {
     size_t n = strlen(sdl_be.pack) + strlen(rel) + 2;
