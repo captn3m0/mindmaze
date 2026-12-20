@@ -20,8 +20,8 @@ time. This repository contains no game content.
   and a serif TrueType font (found with `fc-match serif`).
 - Playdate: the Playdate SDK 3.1 or newer (`PLAYDATE_SDK_PATH` or
   `/opt/playdate-sdk`) and `arm-none-eabi-gcc` for the device build.
-- Web: Emscripten (`emcc`, with its `sdl3` and `sdl3_ttf` ports, which
-  it downloads on first use).
+- Web: Emscripten (`emcc`, with its `sdl3` port, which it downloads on
+  first use) and `ffmpeg` with libvorbis. `optipng` is used when found.
 
 ## Building
 
@@ -32,16 +32,22 @@ make run-sdl    # desktop, colour, 640x480 scaled to the window
 make pdx        # build/MindMaze.pdx, simulator and device
 make run-pd     # opens the Playdate Simulator
 make deploy-pd  # copies to a USB-connected Playdate and starts it
-make web        # build/web/index.html, about 21 MB in all
+make web        # build/web/index.html, about 8 MB in all
 make run-web    # serves it on http://localhost:8000/
 ```
 
 `CD=/path/to/cd` replaces `ISO=` for a copied disc. `make assets`
 writes three packs: `build/pack/color` (original art, 44.1 kHz music,
 about 94 MB), `build/pack/web` (PNG art, 22 kHz IMA ADPCM audio,
-17 MB) and `build/pack/mono` (scaled and dithered to 1 bit, with a
+17 MB; `make web` turns the audio into OGG) and `build/pack/mono` (scaled and dithered to 1 bit, with a
 launcher card, about 9 MB). `make pdx` bundles the mono pack.
 `SOUNDFONT` defaults to the first `orig/soundfont/*.sf2`.
+
+`make web` writes plain files, not one bundle: `pack/` holds the data,
+art and fonts, listed in `manifest.json`, and the audio stays as OGG
+Vorbis that the browser streams. Browsers without OGG Vorbis play
+silently. Text uses the system serif font stack; only the Fraktur
+font is shipped. The live build is at https://captnemo.in/mindmaze/play/.
 
 To put the game on a Playdate, open the bundle in the Simulator and use
 Device, Upload Game to Device, as the SDK documentation describes.
@@ -74,12 +80,20 @@ plan for eight seconds; you have five per floor.
 
 ## Differences from the original
 
-- The paintings offered to open Encarta articles; here they do nothing.
+- The paintings offered to open Encarta articles. Here, confirming
+  opens a random Wikipedia article from a category for that subject
+  (`article_cats` in `src/core/game.c`). On the Playdate they do nothing.
+- The original never plays `ATRIUM`, `FINALET`, `G-FINAL` or `KNOCK`.
+  Here the atrium and ending use the three tunes, and closed doors
+  knock. The placement is a guess.
+- Music is mixed at half volume, and sound effects are scaled up, so
+  footsteps are not lost under the music.
 - New players type their name on the Playdate's system keyboard or a
   real keyboard; the core falls back to a letter grid elsewhere.
 - On the Playdate the opening and ending pages scroll, and text uses
   the SDK's Roobert and Asheville fonts.
-- Desktop text uses a system serif font instead of the Windows fonts.
+- Desktop and web text use a system serif font instead of the Windows
+  fonts.
 
 ## For developers
 
