@@ -1,6 +1,6 @@
 ASSET_SRC := $(if $(CD),--cd $(CD),--iso $(ISO))
 ASSET_SF  := $(if $(SOUNDFONT),--soundfont $(SOUNDFONT))
-ASSET_DEPS := $(wildcard tools/*.py fonts/*)
+ASSET_DEPS := $(filter-out tools/web_manifest.py,$(wildcard tools/*.py)) $(wildcard fonts/*)
 
 .PHONY: assets assets-color assets-mono assets-web
 assets: assets-color assets-mono assets-web

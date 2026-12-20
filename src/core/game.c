@@ -196,6 +196,7 @@ static void run_action(Action a, int arg)
         break;
     }
     case A_FINISHED:
+        audio_mode(MUSIC_CASTLE);
         remove_player(turn);
         state = nparty ? S_ROOM : S_TITLE;
         break;
@@ -733,6 +734,7 @@ static void screen_room(const PlatInput *in, int interactive)
 {
     Player *p = current();
     if (!p) { state = S_TITLE; return; }
+    audio_atrium(p->award >= MASTER_AWARD);
     if (panel_open && !L.panel_in_hud) {
         view_panel(p, 0, 0, L.sw, L.sh, 1);
         if (interactive && (ui_activated() == W_BACK || (in->pressed & BTN_B))) {
@@ -760,11 +762,13 @@ static void screen_room(const PlatInput *in, int interactive)
             walk(p, click);
             if (!msg.active) next_turn();
         } else {
+            audio_sfx(SND_KNOCK);
             ask_question(p, click);
         }
     } else if (click == DIR_STAIRS) {
         stairs(p);
     } else if (click == ATRIUM_ID) {
+        audio_mode(MUSIC_ENDING);
         speak(FINAL_SPEAKER, A_ENDING);
     } else if (click >= 7 && click < 7 + gd.nspeakers) {
         speak(click, A_NONE);

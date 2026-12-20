@@ -7,12 +7,12 @@
 #include <SDL3/SDL.h>
 
 #define TTF_STYLE_BOLD 1
-#define WEB_STACK "ui-serif, Georgia, 'Times New Roman', serif"
+#define WEB_STACK "'Iowan Old Style', 'Apple Garamond', Baskerville, 'Times New Roman', 'Droid Serif', Times, 'Source Serif Pro', serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol'"
 
 typedef struct {
     int bold, italic, fraktur, h, asc;
     float px;
-    char css[160];
+    char css[320];
 } TTF_Font;
 
 EM_JS_DEPS(mmfont, "$UTF8ToString");

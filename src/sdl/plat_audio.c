@@ -2,6 +2,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "sdl_int.h"
+#ifdef __EMSCRIPTEN__
+#include "web/webaudio.h"
+#endif
 
 #define RATE 44100
 #define NVOICE 8
@@ -125,6 +128,18 @@ static int load_clip(const char *rel, Clip *c)
     return ok;
 }
 
+// scales a clip up so its peak reaches about -0.4 dBFS
+static void normalize(Clip *c)
+{
+    int peak = 1;
+    for (size_t i = 0; i < c->frames * 2; i++) {
+        int a = abs(c->data[i]);
+        if (a > peak) peak = a;
+    }
+    if (peak >= 31000) return;
+    for (size_t i = 0; i < c->frames * 2; i++) c->data[i] = (int16_t)(c->data[i] * 31000 / peak);
+}
+
 static void free_clip(Clip *c)
 {
     SDL_free(c->data);
@@ -146,8 +161,8 @@ static void mix(int16_t *out, size_t frames)
             if (++v->pos >= v->clip->frames) v->clip = NULL;
         }
         if (music_active) {
-            l += music.data[music_pos * 2];
-            r += music.data[music_pos * 2 + 1];
+            l += music.data[music_pos * 2] / 2;
+            r += music.data[music_pos * 2 + 1] / 2;
             if (++music_pos >= music.frames) {
                 music_pos = 0;
                 if (!music_loop) music_active = 0;
@@ -226,6 +241,10 @@ void sdl_audio_report(void)
 
 void plat_sfx_play(int id)
 {
+#ifdef __EMSCRIPTEN__
+    if (id >= 0 && id < nsnd && snd_names[id]) mm_sfx_play(snd_names[id]);
+    return;
+#endif
     if (!mtx || id < 0 || id >= nsnd || !snd_names[id]) return;
     Clip *c = &sfx[id];
     if (!c->loaded) {
@@ -234,6 +253,7 @@ void plat_sfx_play(int id)
         SDL_LockMutex(mtx);
         c->loaded = 1;
         if (!load_clip(rel, c)) plat_log("sound missing: %s", snd_names[id]);
+        else normalize(c);
         SDL_UnlockMutex(mtx);
     }
     if (!c->data) return;
@@ -254,6 +274,9 @@ int plat_music_play(const char *name, int loop, uint32_t start_ms)
 {
     char rel[256];
     Clip nc = { 0 };
+#ifdef __EMSCRIPTEN__
+    return mm_music_play(name, loop, (int)start_ms);
+#endif
     plat_music_stop();
     if (!mtx) return 0;
     snprintf(rel, sizeof rel, "mus/%s.wav", name);
@@ -271,6 +294,10 @@ int plat_music_play(const char *name, int loop, uint32_t start_ms)
 
 void plat_music_stop(void)
 {
+#ifdef __EMSCRIPTEN__
+    mm_music_stop();
+    return;
+#endif
     if (!mtx) return;
     SDL_LockMutex(mtx);
     music_active = 0;
@@ -280,6 +307,9 @@ void plat_music_stop(void)
 uint32_t plat_music_position(void)
 {
     uint32_t ms = 0;
+#ifdef __EMSCRIPTEN__
+    return (uint32_t)mm_music_pos();
+#endif
     if (!mtx) return 0;
     SDL_LockMutex(mtx);
     if (music_active) ms = (uint32_t)((uint64_t)music_pos * 1000 / RATE);
@@ -290,6 +320,9 @@ uint32_t plat_music_position(void)
 int plat_music_playing(void)
 {
     int a;
+#ifdef __EMSCRIPTEN__
+    return mm_music_playing();
+#endif
     if (!mtx) return 0;
     SDL_LockMutex(mtx);
     a = music_active;

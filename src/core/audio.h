@@ -13,11 +13,12 @@ enum {
     SND_WRONG = 34
 };
 
-typedef enum { MUSIC_NONE, MUSIC_CASTLE, MUSIC_QUESTION } MusicMode;
+typedef enum { MUSIC_NONE, MUSIC_CASTLE, MUSIC_QUESTION, MUSIC_ATRIUM, MUSIC_ENDING } MusicMode;
 
 void audio_init(void);
 void audio_update(uint32_t dt_ms);
 void audio_mode(MusicMode m);
+void audio_atrium(int in_atrium);
 void audio_sfx(int id);
 void audio_ambient(int on);
 void audio_set(int sound_on, int music_on);

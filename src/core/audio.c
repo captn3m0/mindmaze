@@ -4,7 +4,7 @@
 #include "plat.h"
 #include "rng.h"
 
-typedef enum { PH_IDLE, PH_INTRO, PH_LOOP, PH_TRANS, PH_QUESTION } Phase;
+typedef enum { PH_IDLE, PH_INTRO, PH_LOOP, PH_TRANS, PH_QUESTION, PH_ATRIUM, PH_GFINAL, PH_FINALET } Phase;
 
 static Phase phase;
 static MusicMode mode;
@@ -66,6 +66,14 @@ void audio_mode(MusicMode m)
         }
         phase = PH_QUESTION;
         play("QUESTION", 1);
+    } else if (m == MUSIC_ATRIUM) {
+        phase = PH_ATRIUM;
+        play("ATRIUM", 1);
+    } else if (m == MUSIC_ENDING) {
+        phase = PH_GFINAL;
+        play("G-FINAL", 0);
+    } else if (old == MUSIC_ATRIUM || old == MUSIC_ENDING) {
+        play_loop(rng() % 3 + 1);
     } else if (old == MUSIC_QUESTION) {
         if (bg_name[0]) {
             phase = bg_phase;
@@ -92,7 +100,13 @@ void audio_update(uint32_t dt_ms)
         retry_ms -= (int32_t)dt_ms;
         return;
     }
-    if (!music_on || mode != MUSIC_CASTLE || plat_music_playing()) return;
+    if (!music_on || plat_music_playing()) return;
+    if (mode == MUSIC_ENDING && phase == PH_GFINAL) {
+        phase = PH_FINALET;
+        play("FINALET", 1);
+        return;
+    }
+    if (mode != MUSIC_CASTLE) return;
     if (phase == PH_INTRO || phase == PH_IDLE) {
         play_loop(rng() % 3 + 1);
     } else if (phase == PH_LOOP) {
@@ -128,7 +142,18 @@ void audio_set(int s, int m)
         play("QUESTION", 1);
     } else if (mode == MUSIC_CASTLE) {
         play_loop(loop_no);
+    } else if (mode == MUSIC_ATRIUM) {
+        play("ATRIUM", 1);
+    } else if (mode == MUSIC_ENDING) {
+        if (phase == PH_FINALET) play("FINALET", 1);
+        else play("G-FINAL", 0);
     }
+}
+
+void audio_atrium(int in_atrium)
+{
+    if (in_atrium && mode == MUSIC_CASTLE) audio_mode(MUSIC_ATRIUM);
+    else if (!in_atrium && mode == MUSIC_ATRIUM) audio_mode(MUSIC_CASTLE);
 }
 
 int audio_sound_on(void) { return sound_on; }
