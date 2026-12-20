@@ -70,6 +70,8 @@ void view_room(Player *p, int interactive)
     if (r->doors & 1 << DIR_S) draw_group(GRP_DOORS, DIR_S);
     plat_clear_clip();
     if (r->character != NONE) hotspot(data_item(GRP_CHARS, r->character), interactive);
+    for (int i = 0; i < gd.groups[GRP_FURN].count && i < 64; i++)
+        if ((r->small | r->front) >> i & 1) hotspot(data_item(GRP_FURN, i), interactive);
     for (int d = 0; d <= DIR_STAIRS; d++) {
         if (!(r->doors >> d & 1)) continue;
         const Item *it = data_item(GRP_DOORS, d);
