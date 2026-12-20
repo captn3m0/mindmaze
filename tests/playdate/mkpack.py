@@ -69,20 +69,7 @@ def make_audio():
 
 
 def make_game_bin():
-    names = ["SND%02d" % i for i in range(33)] + ["RIGHT", "WRONG"]
-    strs = ["DOOR", "ALL"] + names
-    b = b"MMZG" + struct.pack("<HHHH", 1, 1, 636, 301) + struct.pack("<H", len(strs))
-    for s in strs:
-        b += struct.pack("<H", len(s)) + s.encode()
-    b += struct.pack("<H", 2) + b"".join(struct.pack("<Hhhhhhh", 0, 1, 2, 3, 4, 5, 6) + bytes(8) + struct.pack("<HH", 0, 0) for _ in range(2))
-    b += struct.pack("<H", 6) + b"".join(struct.pack("<HH", 0, 1) for _ in range(6))
-    b += struct.pack("<H", 6) + b"".join(struct.pack("<HHII", 1, 1, 0, 9) for _ in range(6))
-    b += struct.pack("<HH", 7, 23) + b"".join(struct.pack("<HH", 1, 1) for _ in range(23))
-    b += struct.pack("<H", 1) + struct.pack("<HH", 0x7149, 1)
-    b += struct.pack("<H", 9) + struct.pack("<H", 1) * 9
-    b += struct.pack("<H", 1) + struct.pack("<H", 1)
-    b += struct.pack("<H", 1) + struct.pack("<H", 1)
-    b += struct.pack("<H", 35) + b"".join(struct.pack("<H", 2 + i) for i in range(35))
+    b = b"MMZG" + struct.pack("<6H", 2, 1, 636, 301, 0, 0)
     open(os.path.join(out, "data", "game.bin"), "wb").write(b)
 
 

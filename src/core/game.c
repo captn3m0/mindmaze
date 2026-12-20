@@ -65,9 +65,9 @@ Player *current(void)
 int award_for(uint32_t score)
 {
     int a = 0;
-    for (int i = 0; i < gd.nawards; i++)
-        if (score >= gd.awards[i].min && score <= gd.awards[i].max) a = i;
-    if (score > gd.awards[gd.nawards - 1].max) a = gd.nawards - 1;
+    for (int i = 0; i < NAWARDS; i++)
+        if (score >= awards[i].min && score <= awards[i].max) a = i;
+    if (score > awards[NAWARDS - 1].max) a = NAWARDS - 1;
     return a;
 }
 
@@ -137,7 +137,7 @@ static void walk(Player *p, int dir)
     check_exit(p);
 }
 
-static void start_story(const char **pages, int n, Action after)
+static void start_story(const char *const *pages, int n, Action after)
 {
     story.n = n > 8 ? 8 : n;
     for (int i = 0; i < story.n; i++) story.pages[i] = pages[i];
@@ -211,7 +211,7 @@ static void run_action(Action a, int arg)
         audio_sfx(SND_DOOROPEN);
         break;
     case A_ENDING: {
-        const char *page = gd.nend ? gd.end[rng() % gd.nend] : NULL;
+        const char *page = end_pages[rng() % NEND];
         start_story(&page, page ? 1 : 0, A_FINISHED);
         break;
     }
@@ -288,10 +288,10 @@ static void answer(Player *p, int slot)
 static void stairs(Player *p)
 {
     int a = award_for(p->score);
-    if (a != p->award && a < gd.nawards) {
+    if (a != p->award && a < NAWARDS) {
         p->award = a;
         roster_store(p);
-        show_msg(data_extra(0x51d2b8, "New award!"), gd.awards[a].image, A_NEW_FLOOR, 0);
+        show_msg(data_extra(0x51d2b8, "New award!"), awards[a].image, A_NEW_FLOOR, 0);
         if (a >= MASTER_AWARD) msg.after = A_NONE;
         return;
     }
@@ -383,7 +383,7 @@ static void enter_castle(void)
     for (int i = 0; i < nroster; i++)
         if (selected[i]) init_player(&party[nparty++], roster[i].name, i, roster[i].score, roster[i].award);
     if (tourist) init_player(&party[nparty++], data_ui(0x7173), -1, 0, 0);
-    start_story(gd.open, gd.nopen, A_START);
+    start_story(open_pages, NOPEN, A_START);
 }
 
 static void screen_roster(const PlatInput *in, int interactive)
@@ -798,13 +798,13 @@ static void screen_room(const PlatInput *in, int interactive)
         stairs(p);
     } else if (click >= PAINTING_FIRST && click < PAINTING_FIRST + 9) {
         char buf[192];
-        snprintf(buf, sizeof buf, "Would you like to see an article about %s?", gd.cats[painting_cat(click - PAINTING_FIRST)]);
+        snprintf(buf, sizeof buf, "Would you like to see an article about %s?", category_names[painting_cat(click - PAINTING_FIRST)]);
         show_msg(buf, NULL, A_ARTICLE, click - PAINTING_FIRST);
         msg.cancelable = 1;
     } else if (click == ATRIUM_ID) {
         audio_mode(MUSIC_ENDING);
         speak(FINAL_SPEAKER, A_ENDING);
-    } else if (click >= 7 && click < 7 + gd.nspeakers) {
+    } else if (click >= 7 && click < FIRST_SPEAKER + NSPEAKERS) {
         speak(click, A_NONE);
     }
 }
@@ -847,7 +847,7 @@ static void screen_question(const PlatInput *in, uint32_t dt, int interactive)
     if (!L.mono) plat_frame_rect(x + 4, y + 4, w - 8, h - 8, 1, COL_GOLD);
     int tx = x + pad + 2, tw = w - 2 * pad - 4, ty = y + pad;
     snprintf(buf, sizeof buf, "%s %d", data_ui(0x7165), p->level + 1);
-    plat_draw_text(FONT_SMALL, gd.cats[qs.cat], -1, tx, ty, COL_RED);
+    plat_draw_text(FONT_SMALL, category_names[qs.cat], -1, tx, ty, COL_RED);
     int lw = plat_text_width(FONT_SMALL, buf, -1);
     snprintf(buf, sizeof buf, "%d", qs.timer);
     plat_fill_rect(tx + tw - timer_w, ty, timer_w, timer_h, qs.timer <= 10 ? COL_RED : COL_INK);
@@ -1097,13 +1097,13 @@ int game_goto(const char *name)
         }
     } else if (!strcmp(name, "talk")) {
         goto_room(0);
-        speak(7 + rng() % gd.nspeakers, A_NONE);
+        speak(FIRST_SPEAKER + rng() % NSPEAKERS, A_NONE);
     } else if (!strcmp(name, "scroll")) {
         goto_room(0);
-        start_story(gd.open, gd.nopen, A_START);
+        start_story(open_pages, NOPEN, A_START);
     } else if (!strcmp(name, "ending")) {
         goto_room(MASTER_AWARD);
-        const char *page = gd.nend ? gd.end[rng() % gd.nend] : NULL;
+        const char *page = end_pages[rng() % NEND];
         start_story(&page, page ? 1 : 0, A_FINISHED);
     } else {
         return -1;

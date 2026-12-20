@@ -3,18 +3,15 @@
 #include <string.h>
 #include "plat.h"
 #include "pd_priv.h"
-
-#define MAX_SFX 64
+#include "sounds.h"
 
 typedef struct {
-    char name[24];
     AudioSample *sample;
     SamplePlayer *player;
     int tried;
 } Sfx;
 
-static Sfx sfx[MAX_SFX];
-static int nsfx;
+static Sfx sfx[SOUND_COUNT];
 
 static FilePlayer *music_fp;
 static SoundSequence *music_seq;
@@ -22,80 +19,8 @@ static PDSynthInstrument *seq_inst[16];
 static PDSynth *seq_synth[16];
 static int seq_tracks;
 
-static int rd16(const uint8_t *p) { return p[0] | (p[1] << 8); }
-
-// Reads the string table and the sound-name list at the end of data/game.bin (see FORMATS.md)
-static void load_sound_table(void)
-{
-    size_t len = 0;
-    uint8_t *b = plat_file_read("data/game.bin", &len);
-    const uint8_t *strs[512];
-    int slen[512];
-    size_t p = 12;
-    int ns, n;
-    if (!b || len < 14 || memcmp(b, "MMZG", 4) != 0) goto done;
-    ns = rd16(b + p);
-    p += 2;
-    if (ns > 512) goto done;
-    for (int i = 0; i < ns; i++) {
-        if (p + 2 > len) goto done;
-        slen[i] = rd16(b + p);
-        strs[i] = b + p + 2;
-        p += 2 + (size_t)slen[i];
-        if (p > len) goto done;
-    }
-    // items, groups, awards, speakers, ui strings, categories, opening and ending pages
-#define NEED(n_) do { if (p + (size_t)(n_) > len) goto done; } while (0)
-    NEED(2);
-    n = rd16(b + p);
-    p += 2 + (size_t)n * 26;
-    NEED(2);
-    n = rd16(b + p);
-    p += 2 + (size_t)n * 4;
-    NEED(2);
-    n = rd16(b + p);
-    p += 2 + (size_t)n * 12;
-    NEED(4);
-    n = rd16(b + p + 2);
-    p += 4;
-    for (int i = 0; i < n; i++) {
-        NEED(2);
-        int k = rd16(b + p);
-        p += 2 + (size_t)k * 2;
-    }
-    NEED(2);
-    n = rd16(b + p);
-    p += 2 + (size_t)n * 4;
-    NEED(2);
-    n = rd16(b + p);
-    p += 2 + (size_t)n * 2;
-    for (int pass = 0; pass < 2; pass++) {
-        NEED(2);
-        n = rd16(b + p);
-        p += 2 + (size_t)n * 2;
-    }
-    NEED(2);
-    n = rd16(b + p);
-    p += 2;
-    for (int i = 0; i < n && i < MAX_SFX; i++) {
-        NEED(2);
-        int s = rd16(b + p);
-        p += 2;
-        if (s < ns && slen[s] < (int)sizeof sfx[0].name) {
-            memcpy(sfx[i].name, strs[s], (size_t)slen[s]);
-            sfx[i].name[slen[s]] = 0;
-        }
-        nsfx = i + 1;
-    }
-    plat_log("sound table: %d names", nsfx);
-done:
-    if (!nsfx) plat_log("sound table unavailable");
-    plat_free(b);
-}
-
 void pd_audio_init(void)
 {
-    load_sound_table();
     music_fp = pd->sound->fileplayer->newPlayer();
 }
 
@@ -123,7 +48,7 @@ void pd_audio_shutdown(void)
         pd->sound->fileplayer->freePlayer(music_fp);
         music_fp = NULL;
     }
-    for (int i = 0; i < nsfx; i++) {
+    for (int i = 0; i < SOUND_COUNT; i++) {
         if (sfx[i].player) pd->sound->sampleplayer->freePlayer(sfx[i].player);
         if (sfx[i].sample) pd->sound->sample->freeSample(sfx[i].sample);
     }
@@ -131,12 +56,12 @@ void pd_audio_shutdown(void)
 
 void plat_sfx_play(int id)
 {
-    if (id < 0 || id >= nsfx || !sfx[id].name[0]) return;
+    if (id < 0 || id >= SOUND_COUNT) return;
     Sfx *s = &sfx[id];
     if (!s->tried) {
         char path[48];
         s->tried = 1;
-        snprintf(path, sizeof path, "snd/%s", s->name);
+        snprintf(path, sizeof path, "snd/%s", sound_names[id]);
         s->sample = pd->sound->sample->load(path);
         s->player = pd->sound->sampleplayer->newPlayer();
         if (s->sample && s->player) pd->sound->sampleplayer->setSample(s->player, s->sample);

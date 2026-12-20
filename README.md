@@ -6,7 +6,8 @@ game itself: the castle generator, room decoration, question picking,
 scoring, awards, matches and music sequencing were read from
 `ENC9632.EXE` (see `docs/REVERSING.md`), and the art, sounds, music,
 questions and text are converted from your own Encarta 96 CD at build
-time. This repository contains no game content.
+time. This repository holds no art, audio, questions or game text,
+only a few names and numbers in the code: categories, awards, sounds.
 
 ## What you need
 
@@ -43,7 +44,8 @@ about 94 MB), `build/pack/web` (PNG art, 22 kHz IMA ADPCM audio,
 launcher card, about 9 MB). `make pdx` bundles the mono pack.
 `SOUNDFONT` defaults to the first `orig/soundfont/*.sf2`.
 Each pack's questions are in `data/questions.csv`, which any
-spreadsheet can open and edit (`docs/FORMATS.md`).
+spreadsheet can open and edit, and the game's text is in
+`data/ui.txt`, `data/speech/` and `data/story.txt` (`docs/FORMATS.md`).
 
 `make web` writes plain files, not one bundle: `pack/` holds the data,
 art and fonts, listed in `manifest.json`, and the audio stays as OGG

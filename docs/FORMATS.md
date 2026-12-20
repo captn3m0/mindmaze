@@ -28,7 +28,10 @@ Addresses and record layouts are in `REVERSING.md`.
 ## Pack layout
 
 ```
-data/game.bin        tables and strings from the exe
+data/game.bin        room items and groups from the exe
+data/ui.txt          UI strings and messages from the exe
+data/speech/NN.txt   what character NN says
+data/story.txt       story page text, OCR'd from the page images
 data/questions.csv   question bank
 img/<NAME>.<ext>     every *.DI$ in MMBAG.M14, NAME without ".DI$"
 snd/<NAME>.wav       every *.WAV in MMBAG.M14, NAME without ".WAV"
@@ -65,17 +68,15 @@ The colour target keeps scale 1 for every class.
 
 ## data/game.bin
 
-Little-endian. `str` is a u16 index into the string table. All strings
-are UTF-8 decoded from Windows-1252.
+Little-endian. Names are UTF-8 decoded from Windows-1252.
 
 ```
 char  magic[4] = "MMZG"
-u16   version = 1
+u16   version = 2
 u16   mono            1 for the mono target
 u16   scene_w, scene_h      636x301 after scaling
-u16   nstrings, then nstrings x { u16 len; u8 bytes[len] }
 u16   nitems = 72, then per item (0x51d600, 56-byte records):
-        str  name       image name, e.g. "NDOOR"
+        u8   len, char name[len]   image name, e.g. "NDOOR"
         i16  x, y       scaled position in the scene
         i16  hl, ht, hr, hb   scaled hotspot, relative to x, y
         u8   masked     the original's flag field
@@ -84,21 +85,26 @@ u16   nitems = 72, then per item (0x51d600, 56-byte records):
         u16  flags      low half of the id field
 u16   ngroups = 6, then { u16 first_item; u16 count }
         order: doors, floors, ceilings, walls, characters, furniture
-u16   nawards = 6, then { str name; str image; u32 min; u32 max }
-u16   first_speaker = 7, u16 nspeakers = 23,
-        then per speaker { u16 n; str lines[n] }
-u16   nui, then { u16 resource_id; str text } for RT_STRING 0x7149-0x717f
-u16   ncats = 9, then str name[9] in internal order
-        (resources 0x715a, 0x7157, 0x7158, 0x7159, 0x715b, 0x715c,
-         0x715d, 0x715e, 0x715f)
-u16   nopen, str image[nopen]     opening pages
-u16   nend,  str image[nend]      ending pages
-u16   nsounds = 35, str name[35]  sound table at 0x51d330, ".WAV" removed
-u16   nextra, then { u32 va; str text }   C strings from .data: 0x51d2b8
-        (new award), 0x51efa0 (no questions left), 0x51ef80 (database)
 ```
 
-Strings keep the exe's text exactly, except `\r\n` becomes `\n`.
+## Text files
+
+UTF-8 with LF line ends; a BOM, CRLF and CR are read too, and spaces at
+a line end are ignored. Text keeps the exe's wording, with `\r\n` as `\n`.
+
+- `data/ui.txt`: one `KEY = text` per line, KEY in hex. Keys 7149 to
+  717f are the RT_STRING resources; 51d2b8 (new award), 51efa0 (no
+  questions left) and 51ef80 (database) are C strings from `.data`.
+- `data/speech/NN.txt`: the lines of speaker NN, 07 to 29 (the
+  characters' click ids; 29 speaks in the atrium), separated by a blank
+  line. A line may span several lines.
+- `data/story.txt`: a `[IMAGE]` line starts the text for that page;
+  paragraphs are separated by a blank line, and a paragraph written as
+  `*...*` is the narration that the original sets in bold.
+
+Category names, the awards with their images and score ranges, the
+opening and ending page lists and the sound names (table 0x51d330) are
+in the code: `src/core/data.c` and `src/core/sounds.h`.
 
 ## data/questions.csv
 
@@ -121,11 +127,6 @@ It accepts LF, CRLF or CR line ends, `,`, `;` or tab as the delimiter
 (the one the header uses most) and quoted line breaks. Bytes that do
 not form valid UTF-8 are read as Windows-1252. A row's index is its question
 id; at most 10240 rows are read.
-
-Story pages (after the extra strings in game.bin): `u16 npages`, then
-`{ str image; str text }`. Text is OCR'd from the page image, with
-paragraphs separated by a blank line; a paragraph that the original
-sets in bold (the narration) starts with byte 0x01.
 
 ## Audio
 

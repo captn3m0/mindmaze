@@ -2,13 +2,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include "sdl_int.h"
+#include "sounds.h"
 #ifdef __EMSCRIPTEN__
 #include "web/webaudio.h"
 #endif
 
 #define RATE 44100
 #define NVOICE 8
-#define MAX_SND 64
 
 typedef struct {
     int16_t *data;
@@ -24,88 +24,13 @@ typedef struct {
 
 static SDL_Mutex *mtx;
 static SDL_AudioStream *stream;
-static Clip sfx[MAX_SND];
-static char *snd_names[MAX_SND];
-static int nsnd;
+static Clip sfx[SOUND_COUNT];
 static Voice voices[NVOICE];
 static Clip music;
 static size_t music_pos;
 static int music_active, music_loop;
 static int peak_seen;
 static uint64_t total_frames;
-
-static int rd16(const uint8_t *b, size_t n, size_t *p, int *out)
-{
-    if (*p + 2 > n) return -1;
-    *out = b[*p] | (b[*p + 1] << 8);
-    *p += 2;
-    return 0;
-}
-
-static int skip_str(const uint8_t *b, size_t n, size_t *p)
-{
-    int idx;
-    if (rd16(b, n, p, &idx)) return -1;
-    return 0;
-}
-
-// walks game.bin per FORMATS.md to reach the trailing sound table
-static void load_sound_table(void)
-{
-    size_t n = 0, p = 0;
-    void *raw = plat_file_read("data/game.bin", &n);
-    const uint8_t *b = raw;
-    int v, ns, i, cnt, len;
-    char **strs = NULL;
-    if (!b || n < 16 || memcmp(b, "MMZG", 4)) goto done;
-    p = 4;
-    for (i = 0; i < 4; i++) if (rd16(b, n, &p, &v)) goto done;
-    if (rd16(b, n, &p, &v)) goto done;
-    ns = v;
-    strs = calloc((size_t)ns + 1, sizeof *strs);
-    for (i = 0; i < ns; i++) {
-        if (rd16(b, n, &p, &len) || p + (size_t)len > n) goto done;
-        strs[i] = malloc((size_t)len + 1);
-        memcpy(strs[i], b + p, (size_t)len);
-        strs[i][len] = 0;
-        p += (size_t)len;
-    }
-    if (rd16(b, n, &p, &cnt)) goto done;
-    p += (size_t)cnt * 26;
-    if (rd16(b, n, &p, &cnt)) goto done;
-    p += (size_t)cnt * 4;
-    if (rd16(b, n, &p, &cnt)) goto done;
-    p += (size_t)cnt * 12;
-    if (rd16(b, n, &p, &v) || rd16(b, n, &p, &cnt)) goto done;
-    for (i = 0; i < cnt; i++) {
-        int k;
-        if (rd16(b, n, &p, &len)) goto done;
-        for (k = 0; k < len; k++) if (skip_str(b, n, &p)) goto done;
-    }
-    if (rd16(b, n, &p, &cnt)) goto done;
-    for (i = 0; i < cnt; i++) {
-        if (rd16(b, n, &p, &v) || skip_str(b, n, &p)) goto done;
-    }
-    if (rd16(b, n, &p, &cnt)) goto done;
-    p += (size_t)cnt * 2;
-    for (int pass = 0; pass < 2; pass++) {
-        if (rd16(b, n, &p, &cnt)) goto done;
-        p += (size_t)cnt * 2;
-    }
-    if (rd16(b, n, &p, &cnt)) goto done;
-    for (i = 0; i < cnt && i < MAX_SND; i++) {
-        if (rd16(b, n, &p, &v)) goto done;
-        if (v < ns) snd_names[i] = strdup(strs[v]);
-        nsnd = i + 1;
-    }
-done:
-    if (strs) {
-        for (i = 0; i < ns; i++) free(strs[i]);
-        free(strs);
-    }
-    free(raw);
-    if (!nsnd) plat_log("audio: no sound table in data/game.bin");
-}
 
 static int load_clip(const char *rel, Clip *c)
 {
@@ -195,7 +120,6 @@ static void SDLCALL feed(void *ud, SDL_AudioStream *s, int additional, int total
 int sdl_audio_init(int headless)
 {
     mtx = SDL_CreateMutex();
-    load_sound_table();
     if (headless) return 0;
     SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, RATE };
     stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, feed, NULL);
@@ -211,11 +135,7 @@ void sdl_audio_shutdown(void)
 {
     if (stream) SDL_DestroyAudioStream(stream);
     stream = NULL;
-    for (int i = 0; i < MAX_SND; i++) {
-        free_clip(&sfx[i]);
-        free(snd_names[i]);
-        snd_names[i] = NULL;
-    }
+    for (int i = 0; i < SOUND_COUNT; i++) free_clip(&sfx[i]);
     free_clip(&music);
     SDL_DestroyMutex(mtx);
     mtx = NULL;
@@ -242,17 +162,17 @@ void sdl_audio_report(void)
 void plat_sfx_play(int id)
 {
 #ifdef __EMSCRIPTEN__
-    if (id >= 0 && id < nsnd && snd_names[id]) mm_sfx_play(snd_names[id]);
+    if (id >= 0 && id < SOUND_COUNT) mm_sfx_play(sound_names[id]);
     return;
 #endif
-    if (!mtx || id < 0 || id >= nsnd || !snd_names[id]) return;
+    if (!mtx || id < 0 || id >= SOUND_COUNT) return;
     Clip *c = &sfx[id];
     if (!c->loaded) {
         char rel[256];
-        snprintf(rel, sizeof rel, "snd/%s.wav", snd_names[id]);
+        snprintf(rel, sizeof rel, "snd/%s.wav", sound_names[id]);
         SDL_LockMutex(mtx);
         c->loaded = 1;
-        if (!load_clip(rel, c)) plat_log("sound missing: %s", snd_names[id]);
+        if (!load_clip(rel, c)) plat_log("sound missing: %s", sound_names[id]);
         else normalize(c);
         SDL_UnlockMutex(mtx);
     }

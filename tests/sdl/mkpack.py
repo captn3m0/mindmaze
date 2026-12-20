@@ -26,18 +26,5 @@ dib += struct.pack("<IIII", 0xFF0000, 0xFF00, 0xFF, 0xFF000000) + b"BGRs" + byte
 dib = dib[:108]
 open(out + "/img/TITLESCR.bmp", "wb").write(hdr + dib + rows)
 
-names = ["S%d" % i for i in range(33)] + ["RIGHT", "WRONG"]
-strs = ["x"] + names
-g = b"MMZG" + struct.pack("<HHHHH", 1, 0, 636, 301, len(strs))
-for s in strs:
-    g += struct.pack("<H", len(s)) + s.encode()
-g += struct.pack("<H", 1) + bytes(26)
-g += struct.pack("<H", 1) + bytes(4)
-g += struct.pack("<H", 1) + bytes(12)
-g += struct.pack("<HH", 7, 1) + struct.pack("<H", 2) + struct.pack("<HH", 0, 0)
-g += struct.pack("<H", 1) + struct.pack("<HH", 1, 0)
-g += struct.pack("<H", 1) + struct.pack("<H", 0)
-g += struct.pack("<H", 1) + struct.pack("<H", 0)
-g += struct.pack("<H", 1) + struct.pack("<H", 0)
-g += struct.pack("<H", len(names)) + b"".join(struct.pack("<H", i + 1) for i in range(len(names)))
+g = b"MMZG" + struct.pack("<6H", 2, 0, 636, 301, 0, 0)
 open(out + "/data/game.bin", "wb").write(g)

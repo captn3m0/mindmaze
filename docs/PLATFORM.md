@@ -101,8 +101,8 @@ RED, GOLD, PARCHMENT and HILITE are the original game's own pens.
 
 ## Sound
 
-- `plat_sfx_play(id)` plays sound `id` from the sound table in
-  `data/game.bin` (file `snd/<NAME>`). Overlapping calls mix; replaying
+- `plat_sfx_play(id)` plays sound `id`, the file `snd/<NAME>` for
+  `sound_names[id]` in `src/core/sounds.h`. Overlapping calls mix; replaying
   the same id restarts it. Silently ignore missing files.
 - `plat_music_play(name, loop, start_ms)` stops any music and plays
   `mus/<name>` (for example `INTRO`, `BGLOOP2`, `1-3`, `QUESTION`)

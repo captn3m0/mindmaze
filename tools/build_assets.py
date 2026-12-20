@@ -142,10 +142,12 @@ def main():
     scale = img.scale_for("", mono)
     bag = MVFS_from(files["ENCYC96/MMBAG.M14"])
     pages = mmz_ocr.build(bag, a.verbose)
-    gdata, _ = game.build_game(files["ENCARTA/ENC9632.EXE"], mono, scale, pages)
+    exe = files["ENCARTA/ENC9632.EXE"]
+    write(out, "data/game.bin", game.build_game(exe, mono, scale))
+    for rel, data in game.build_texts(exe, pages).items():
+        write(out, rel, data)
     mono = 2 if web else int(mono)
-    write(out, "data/game.bin", gdata)
-    cats = game.category_names(files["ENCARTA/ENC9632.EXE"])
+    cats = game.category_names(exe)
     write(out, "data/questions.csv",
           game.build_questions(files["ENCYC96/MINDMAZE.DB"], files["ENCYC96/MINDMAZE.IDX"], cats))
 

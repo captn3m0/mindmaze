@@ -29,7 +29,7 @@ void roster_load(void)
         RosterEntry *e = &roster[nroster++];
         snprintf(e->name, sizeof e->name, "%s", line + used);
         e->score = (uint32_t)score;
-        e->award = award >= 0 && award < gd.nawards ? award : 0;
+        e->award = award >= 0 && award < NAWARDS ? award : 0;
     }
     free(text);
 }

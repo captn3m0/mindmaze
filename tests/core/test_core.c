@@ -106,7 +106,9 @@ int main(void)
 {
     if (data_load()) { printf("FAIL: no pack (set MM_PACK)\n"); return 1; }
     CHECK(gd.nitems == 72 && gd.groups[GRP_CHARS].count == 22 && gd.groups[GRP_FURN].count == 34, "tables");
-    CHECK(gd.nextra == 3 && strstr(data_extra(0x51d2b8, ""), "award"), "extra strings");
+    CHECK(gd.nui == 58 && strstr(data_extra(0x51d2b8, ""), "award") && !strcmp(data_ui(0x7165), "Level"), "ui strings");
+    CHECK(data_speaker(7)->n == 5 && data_speaker(29)->n == 1 && strchr(data_speaker(11)->lines[0], '\n'), "speech");
+    CHECK(gd.nstory == 8 && data_story("OPEN1")[0] == 1 && strstr(data_story("OPEN1"), "\n\n\x01"), "story");
     test_mazes();
     test_questions();
     test_csv();

@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.10"
 # ///
-"""Dump a pack's data/game.bin and summarise data/questions.csv."""
+"""Dump a pack's data/game.bin and summarise its text files and data/questions.csv."""
 import collections
 import csv
 import os
@@ -35,15 +35,13 @@ def game(path):
     assert r.raw(4) == b"MMZG", "bad magic"
     ver, mono, sw, sh = r.u("HHHH")
     print(f"== game.bin version {ver} mono={mono} scene={sw}x{sh}")
-    ns = r.u("H")
-    S = [r.raw(r.u("H")).decode("utf-8") for _ in range(ns)]
-    print(f"strings: {ns}")
     n = r.u("H")
     print(f"items: {n}")
     for i in range(n):
-        nm, x, y, hl, ht, hr, hb = r.u("H6h")
+        nm = r.raw(r.u("B")).decode("utf-8")
+        x, y, hl, ht, hr, hb = r.u("6h")
         masked, zones, cid, fl = r.u("B7sHH")
-        print(f"  {i:2d} {S[nm]:9s} pos=({x},{y}) hot=({hl},{ht},{hr},{hb}) masked={masked} "
+        print(f"  {i:2d} {nm:9s} pos=({x},{y}) hot=({hl},{ht},{hr},{hb}) masked={masked} "
               f"zones={list(zones)} click={cid} flags={fl:#x}")
     ng = r.u("H")
     names = "doors floors ceilings walls characters furniture".split()
@@ -51,47 +49,18 @@ def game(path):
     for i in range(ng):
         f, c = r.u("HH")
         print(f"  {names[i]}: first={f} count={c}")
-    na = r.u("H")
-    print(f"awards: {na}")
-    for _ in range(na):
-        nm, im = r.u("HH")
-        lo, hi = r.u("II")
-        print(f"  {S[nm]!r} image={S[im]} {lo}-{hi}")
-    first, nsp = r.u("HH")
-    print(f"speakers: {nsp} (first id {first})")
-    total = 0
-    for k in range(nsp):
-        cnt = r.u("H")
-        lines = [S[r.u("H")] for _ in range(cnt)]
-        total += cnt
-        print(f"  id {first + k}: {cnt} lines; first: {short(lines[0]) if lines else ''}")
-    print(f"  total lines: {total}")
-    nui = r.u("H")
-    print(f"ui strings: {nui}")
-    for _ in range(nui):
-        rid, s = r.u("HH")
-        print(f"  {rid:#06x} {short(S[s], 70)}")
-    nc = r.u("H")
-    print(f"categories: {nc}")
-    for k in range(nc):
-        print(f"  {k}: {S[r.u('H')]}")
-    for label in ("opening pages", "ending pages", "sounds"):
-        c = r.u("H")
-        print(f"{label}: {c}")
-        print("  " + " ".join(S[r.u("H")] for _ in range(c)))
-    if r.o < len(r.d):
-        ne = r.u("H")
-        print(f"extra strings: {ne}")
-        for _ in range(ne):
-            va, si = r.u("IH")
-            print(f"  {va:#x} {short(S[si], 70)}")
-    if r.o < len(r.d):
-        npg = r.u("H")
-        print(f"story page text: {npg}")
-        for _ in range(npg):
-            nm, tx = r.u("HH")
-            print(f"--- {S[nm]}\n" + "\n\n".join(("[bold] " + q[1:] if q[:1] == "\x01" else q) for q in S[tx].split("\n\n")))
     print(f"(consumed {r.o} of {len(r.d)} bytes)")
+
+
+def texts(root):
+    d = os.path.join(root, "data")
+    with open(os.path.join(d, "ui.txt"), encoding="utf-8-sig") as f:
+        print(f"== ui.txt: {sum(1 for ln in f if '=' in ln)} strings")
+    sp = sorted(os.listdir(os.path.join(d, "speech"))) if os.path.isdir(os.path.join(d, "speech")) else []
+    lines = [open(os.path.join(d, "speech", n), encoding="utf-8-sig").read().strip().split("\n\n") for n in sp]
+    print(f"== speech/: {len(sp)} files, {sum(map(len, lines))} lines")
+    with open(os.path.join(d, "story.txt"), encoding="utf-8-sig") as f:
+        print(f"== story.txt: pages {' '.join(ln.strip()[1:-1] for ln in f if ln.startswith('['))}")
 
 
 def questions(path):
@@ -144,6 +113,7 @@ def listing(root):
 def main():
     root = sys.argv[1]
     game(os.path.join(root, "data", "game.bin"))
+    texts(root)
     print()
     questions(os.path.join(root, "data", "questions.csv"))
     print()

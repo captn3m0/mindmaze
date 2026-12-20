@@ -1,4 +1,5 @@
 #include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "data.h"
@@ -7,8 +8,25 @@
 GameData gd;
 QuestionBank qb;
 
-static uint8_t *game_buf, *quest_buf;
-static char *string_pool;
+const char *const category_names[NCATS] = {
+    "Physical Science and Technology", "Life Science", "Geography", "History", "Social Science",
+    "Religion and Philosophy", "Art, Language, and Literature", "Performing Arts", "Sports, Hobbies, and Pets",
+};
+
+const Award awards[NAWARDS] = {
+    { "No Award", "AWARD", 0, 2499 },
+    { "Pupil", "RIBBON", 2500, 4999 },
+    { "Student", "MEDAL", 5000, 9999 },
+    { "Honor Student", "RING", 10000, 14999 },
+    { "Scholar", "TROPHY", 15000, 19999 },
+    { "Master Scholar Of MindMaze", "TROPHY", 20000, 32000 },
+};
+
+const char *const open_pages[NOPEN] = { "OPEN1", "OPEN2" };
+const char *const end_pages[NEND] = { "END1", "END2", "END3", "END4", "END5", "END6" };
+
+static uint8_t *quest_buf;
+static char *ui_buf, *story_buf, *speech_buf[NSPEAKERS];
 
 typedef struct {
     const uint8_t *p, *end;
@@ -34,51 +52,28 @@ static int rds16(Reader *r)
     return (int16_t)rd16(r);
 }
 
-static uint32_t rd32(Reader *r)
-{
-    if (r->p + 4 > r->end) { r->bad = 1; return 0; }
-    uint32_t v = r->p[0] | r->p[1] << 8 | (uint32_t)r->p[2] << 16 | (uint32_t)r->p[3] << 24;
-    r->p += 4;
-    return v;
-}
-
-static const char *rdstr(Reader *r)
-{
-    unsigned i = rd16(r);
-    return (int)i < gd.nstrings ? gd.strings[i] : "";
-}
-
 static int load_game(void)
 {
     size_t len;
-    game_buf = plat_file_read("data/game.bin", &len);
-    if (!game_buf) { plat_log("data/game.bin missing"); return -1; }
-    Reader r = { game_buf, game_buf + len, 0 };
-    if (len < 8 || memcmp(game_buf, "MMZG", 4)) { plat_log("data/game.bin: bad magic"); return -1; }
-    r.p += 4;
-    if (rd16(&r) != 1) { plat_log("data/game.bin: unknown version"); return -1; }
+    uint8_t *buf = plat_file_read("data/game.bin", &len);
+    if (!buf) { plat_log("data/game.bin missing"); return -1; }
+    Reader r = { buf + 4, buf + len, 0 };
+    if (len < 6 || memcmp(buf, "MMZG", 4) || rd16(&r) != 2) {
+        plat_free(buf);
+        plat_log("data/game.bin: old or unknown format, rebuild the asset pack");
+        return -1;
+    }
     gd.mono = rd16(&r);
     gd.scene_w = rd16(&r);
     gd.scene_h = rd16(&r);
-    gd.nstrings = rd16(&r);
-    gd.strings = calloc(gd.nstrings, sizeof *gd.strings);
-    string_pool = malloc(len + gd.nstrings);
-    if (!gd.strings || !string_pool) return -1;
-    char *pool = string_pool;
-    for (int i = 0; i < gd.nstrings; i++) {
-        unsigned n = rd16(&r);
-        if (r.p + n > r.end) { r.bad = 1; break; }
-        memcpy(pool, r.p, n);
-        pool[n] = 0;
-        gd.strings[i] = pool;
-        pool += n + 1;
-        r.p += n;
-    }
     gd.nitems = rd16(&r);
     gd.items = calloc(gd.nitems ? gd.nitems : 1, sizeof *gd.items);
-    for (int i = 0; i < gd.nitems; i++) {
+    for (int i = 0; gd.items && i < gd.nitems && !r.bad; i++) {
         Item *it = &gd.items[i];
-        it->name = rdstr(&r);
+        unsigned n = rd8(&r);
+        if (r.p + n > r.end) { r.bad = 1; break; }
+        memcpy(it->name, r.p, n < sizeof it->name ? n : sizeof it->name - 1);
+        r.p += n;
         it->x = rds16(&r);
         it->y = rds16(&r);
         it->hl = rds16(&r);
@@ -95,81 +90,146 @@ static int load_game(void)
         int first = rd16(&r), count = rd16(&r);
         if (i < GRP_COUNT) { gd.groups[i].first = first; gd.groups[i].count = count; }
     }
-    gd.nawards = rd16(&r);
-    for (int i = 0; i < gd.nawards; i++) {
-        Award a;
-        a.name = rdstr(&r);
-        a.image = rdstr(&r);
-        a.min = rd32(&r);
-        a.max = rd32(&r);
-        if (i < 8) gd.awards[i] = a;
-    }
-    if (gd.nawards > 8) gd.nawards = 8;
-    gd.first_speaker = rd16(&r);
-    gd.nspeakers = rd16(&r);
-    gd.speakers = calloc(gd.nspeakers ? gd.nspeakers : 1, sizeof *gd.speakers);
-    for (int i = 0; i < gd.nspeakers; i++) {
-        Speaker *s = &gd.speakers[i];
-        s->n = rd16(&r);
-        s->lines = calloc(s->n ? s->n : 1, sizeof *s->lines);
-        for (int k = 0; k < s->n; k++) s->lines[k] = rdstr(&r);
-    }
-    gd.nui = rd16(&r);
-    gd.ui_ids = calloc(gd.nui ? gd.nui : 1, sizeof *gd.ui_ids);
-    gd.ui_text = calloc(gd.nui ? gd.nui : 1, sizeof *gd.ui_text);
-    for (int i = 0; i < gd.nui; i++) {
-        gd.ui_ids[i] = rd16(&r);
-        gd.ui_text[i] = rdstr(&r);
-    }
-    int nc = rd16(&r);
-    for (int i = 0; i < nc; i++) {
-        const char *s = rdstr(&r);
-        if (i < NCATS) gd.cats[i] = s;
-    }
-    gd.nopen = rd16(&r);
-    for (int i = 0; i < gd.nopen; i++) {
-        const char *s = rdstr(&r);
-        if (i < 8) gd.open[i] = s;
-    }
-    gd.nend = rd16(&r);
-    for (int i = 0; i < gd.nend; i++) {
-        const char *s = rdstr(&r);
-        if (i < 8) gd.end[i] = s;
-    }
-    if (gd.nopen > 8) gd.nopen = 8;
-    if (gd.nend > 8) gd.nend = 8;
-    gd.nsounds = rd16(&r);
-    for (int i = 0; i < gd.nsounds; i++) {
-        const char *s = rdstr(&r);
-        if (i < 64) gd.sounds[i] = s;
-    }
-    if (gd.nsounds > 64) gd.nsounds = 64;
-    if (r.p < r.end) {
-        int ne = rd16(&r);
-        for (int i = 0; i < ne; i++) {
-            uint32_t va = rd32(&r);
-            const char *s = rdstr(&r);
-            if (gd.nextra < 16) {
-                gd.extra_va[gd.nextra] = va;
-                gd.extra[gd.nextra++] = s;
-            }
-        }
-    }
-    if (r.p < r.end) {
-        int np = rd16(&r);
-        for (int i = 0; i < np; i++) {
-            const char *img = rdstr(&r), *text = rdstr(&r);
-            if (gd.nstory < 16 && *text) {
-                gd.story_image[gd.nstory] = img;
-                gd.story_text[gd.nstory++] = text;
-            }
-        }
-    }
-    if (r.bad || gd.nitems < 72 || gd.nawards < 6) {
+    plat_free(buf);
+    if (!gd.items || r.bad || gd.nitems < 72) {
         plat_log("data/game.bin: truncated or inconsistent");
         return -1;
     }
     return 0;
+}
+
+// Text files: a BOM is skipped, CRLF and CR become LF, spaces before a line end are dropped
+static char *load_text(const char *path)
+{
+    size_t n;
+    char *raw = plat_file_read(path, &n);
+    if (!raw) return NULL;
+    char *t = malloc(n + 1), *o = t;
+    const char *p = raw, *end = raw + n;
+    if (n >= 3 && !memcmp(p, "\xef\xbb\xbf", 3)) p += 3;
+    for (; t && p < end; p++) {
+        char c = *p;
+        if (c == '\r') {
+            if (p + 1 < end && p[1] == '\n') p++;
+            c = '\n';
+        }
+        if (c == '\n')
+            while (o > t && (o[-1] == ' ' || o[-1] == '\t')) o--;
+        *o++ = c;
+    }
+    while (t && o > t && (o[-1] == ' ' || o[-1] == '\t')) o--;
+    if (t) *o = 0;
+    plat_free(raw);
+    return t;
+}
+
+static int load_ui(void)
+{
+    ui_buf = load_text("data/ui.txt");
+    if (!ui_buf) { plat_log("data/ui.txt missing, rebuild the asset pack"); return -1; }
+    int lines = 1;
+    for (const char *p = ui_buf; *p; p++) lines += *p == '\n';
+    gd.ui_ids = malloc(lines * sizeof *gd.ui_ids);
+    gd.ui_text = malloc(lines * sizeof *gd.ui_text);
+    if (!gd.ui_ids || !gd.ui_text) return -1;
+    for (char *line = ui_buf, *next; line; line = next) {
+        next = strchr(line, '\n');
+        if (next) *next++ = 0;
+        char *end, *v = strchr(line, '=');
+        unsigned long key = strtoul(line, &end, 16);
+        if (!v || end == line) continue;
+        while (end < v && (*end == ' ' || *end == '\t')) end++;
+        if (end != v) continue;
+        v++;
+        while (*v == ' ' || *v == '\t') v++;
+        gd.ui_ids[gd.nui] = (uint32_t)key;
+        gd.ui_text[gd.nui++] = v;
+    }
+    return 0;
+}
+
+static int split_blocks(char *t, const char **out, int max)
+{
+    int n = 0;
+    while (*t) {
+        while (*t == '\n') t++;
+        if (!*t) break;
+        char *e = strstr(t, "\n\n");
+        if (n < max) out[n++] = t;
+        if (!e) {
+            size_t k = strlen(t);
+            while (k && t[k - 1] == '\n') t[--k] = 0;
+            break;
+        }
+        *e = 0;
+        t = e + 1;
+    }
+    return n;
+}
+
+static void load_speech(void)
+{
+    char path[32];
+    int missing = 0;
+    for (int i = 0; i < NSPEAKERS; i++) {
+        snprintf(path, sizeof path, "data/speech/%02d.txt", FIRST_SPEAKER + i);
+        char *t = speech_buf[i] = load_text(path);
+        if (!t) { missing++; continue; }
+        int max = 1;
+        for (const char *p = t; *p; p++) max += p[0] == '\n' && p[1] == '\n';
+        Speaker *s = &gd.speakers[i];
+        s->lines = malloc(max * sizeof *s->lines);
+        if (s->lines) s->n = split_blocks(t, s->lines, max);
+    }
+    if (missing) plat_log("data/speech: %d of %d files missing", missing, NSPEAKERS);
+}
+
+static void story_marks(char *s)
+{
+    char *o = s;
+    int nl = 2, narr = 0;
+    for (const char *p = s; *p; p++) {
+        if (*p == '\n') {
+            if (nl++ < 2) *o++ = '\n';
+            continue;
+        }
+        if (nl >= 2 && (narr = *p == '*')) {
+            nl = 0;
+            *o++ = 1;
+            continue;
+        }
+        nl = 0;
+        if (narr && *p == '*' && (!p[1] || (p[1] == '\n' && p[2] == '\n'))) continue;
+        *o++ = *p;
+    }
+    *o = 0;
+}
+
+static void load_story(void)
+{
+    char *img[MAX_STORY], *txt[MAX_STORY];
+    int k = 0;
+    story_buf = load_text("data/story.txt");
+    if (!story_buf) { plat_log("data/story.txt missing, story pages show only images"); return; }
+    for (char *p = story_buf; p && *p;) {
+        char *next = strchr(p, '\n');
+        size_t n = next ? (size_t)(next - p) : strlen(p);
+        if (n > 2 && p[0] == '[' && p[n - 1] == ']' && k < MAX_STORY) {
+            if (p > story_buf) p[-1] = 0;
+            p[n - 1] = 0;
+            img[k] = p + 1;
+            txt[k++] = next ? next + 1 : p + n;
+        }
+        p = next ? next + 1 : NULL;
+    }
+    for (int i = 0; i < k; i++) {
+        size_t n = strlen(txt[i]);
+        while (n && txt[i][n - 1] == '\n') txt[i][--n] = 0;
+        story_marks(txt[i]);
+        if (!*txt[i]) continue;
+        gd.story_image[gd.nstory] = img[i];
+        gd.story_text[gd.nstory++] = txt[i];
+    }
 }
 
 typedef struct {
@@ -230,8 +290,7 @@ static char *trim(char *s)
 static int cat_index(const char *s)
 {
     for (int c = 0; c < NCATS; c++) {
-        const char *a = gd.cats[c], *b = s;
-        if (!a) continue;
+        const char *a = category_names[c], *b = s;
         while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b)) a++, b++;
         if (!*a && !*b) return c;
     }
@@ -311,38 +370,42 @@ int data_load(void)
 {
     memset(&gd, 0, sizeof gd);
     memset(&qb, 0, sizeof qb);
-    if (load_game() || load_questions()) return -1;
+    if (load_game() || load_ui() || load_questions()) return -1;
+    load_speech();
+    load_story();
     return 0;
 }
 
 void data_free(void)
 {
-    for (int i = 0; i < gd.nspeakers; i++) free((void *)gd.speakers[i].lines);
-    free(gd.speakers);
+    for (int i = 0; i < NSPEAKERS; i++) {
+        free((void *)gd.speakers[i].lines);
+        free(speech_buf[i]);
+        speech_buf[i] = NULL;
+    }
     free(gd.items);
-    free(gd.strings);
     free(gd.ui_ids);
     free((void *)gd.ui_text);
-    free(string_pool);
+    free(ui_buf);
+    free(story_buf);
     free(qb.offset);
     free(qb.id_pool);
-    plat_free(game_buf);
     plat_free(quest_buf);
+    ui_buf = story_buf = NULL;
+    quest_buf = NULL;
     memset(&gd, 0, sizeof gd);
     memset(&qb, 0, sizeof qb);
 }
 
 const char *data_ui(int res_id)
 {
-    for (int i = 0; i < gd.nui; i++)
-        if (gd.ui_ids[i] == res_id) return gd.ui_text[i];
-    return "";
+    return data_extra((uint32_t)res_id, "");
 }
 
-const char *data_extra(uint32_t va, const char *fallback)
+const char *data_extra(uint32_t key, const char *fallback)
 {
-    for (int i = 0; i < gd.nextra; i++)
-        if (gd.extra_va[i] == va) return gd.extra[i];
+    for (int i = 0; i < gd.nui; i++)
+        if (gd.ui_ids[i] == key) return gd.ui_text[i];
     return fallback;
 }
 
@@ -362,8 +425,8 @@ const Item *data_item(int group, int index)
 
 const Speaker *data_speaker(int id)
 {
-    int i = id - gd.first_speaker;
-    return i >= 0 && i < gd.nspeakers ? &gd.speakers[i] : NULL;
+    int i = id - FIRST_SPEAKER;
+    return i >= 0 && i < NSPEAKERS ? &gd.speakers[i] : NULL;
 }
 
 int bucket_id(int bucket, int i)

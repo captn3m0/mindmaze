@@ -126,7 +126,7 @@ void view_map(Maze *m, int x, int y, int size)
 
 static const char *area_name(int area)
 {
-    return area == AREA_ALL ? data_ui(0x7156) : gd.cats[area];
+    return area == AREA_ALL ? data_ui(0x7156) : category_names[area];
 }
 
 static void draw_matches(Maze *m, int x, int y, int h)
@@ -165,7 +165,7 @@ void view_hud(Player *p)
     int y3 = y2 + mh + 2;
     if (y3 + mh <= L.hud_y + L.hud_h) {
         const char *hint = "B: map and options";
-        plat_draw_text(FONT_SMALL, gd.awards[p->award].name, -1, x, y3, ui_dim());
+        plat_draw_text(FONT_SMALL, awards[p->award].name, -1, x, y3, ui_dim());
         int hw = plat_text_width(FONT_SMALL, hint, -1);
         plat_draw_text(FONT_SMALL, hint, -1, x + w - hw, y3, ui_dim());
     }
@@ -175,11 +175,11 @@ static int panel_info(Player *p, int x, int y, int w, int below_image)
 {
     char buf[96];
     int cy = y, aw_w = 0, aw_h = 0;
-    PlatImage *aw = image(gd.awards[p->award].image);
+    PlatImage *aw = image(awards[p->award].image);
     if (aw) plat_image_size(aw, &aw_w, &aw_h);
     plat_draw_text(FONT_BOLD, p->name, -1, x, cy, COL_INK);
     cy += plat_font_height(FONT_BOLD);
-    plat_draw_text(FONT_SMALL, gd.awards[p->award].name, -1, x, cy, COL_RED);
+    plat_draw_text(FONT_SMALL, awards[p->award].name, -1, x, cy, COL_RED);
     cy += plat_font_height(FONT_SMALL) + 2;
     snprintf(buf, sizeof buf, "%s %lu%s", data_ui(0x7167), (unsigned long)p->score, data_ui(0x7168));
     plat_draw_text(FONT_SMALL, buf, -1, x, cy, COL_INK);
