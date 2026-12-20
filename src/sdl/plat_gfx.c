@@ -25,7 +25,7 @@ typedef struct {
 #define TEXT_CACHE 192
 
 SDL_Renderer *sdl_ren;
-static PlatInfo info = { LOGICAL_W, LOGICAL_H, 0, 1, 0 };
+static PlatInfo info = { LOGICAL_W, LOGICAL_H, 0, 1, 0, 1 };
 static TTF_Font *fonts[FONT_COUNT];
 static TTF_Font *rfonts[FONT_COUNT];
 static int gscale = 1;

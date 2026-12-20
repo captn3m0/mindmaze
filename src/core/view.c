@@ -36,6 +36,7 @@ static void hotspot(const Item *it, int interactive)
 {
     int x, y, w, h;
     if (!it || it->hr <= it->hl || it->hb <= it->ht) return;
+    if (it->click_id >= PAINTING_FIRST && it->click_id < PAINTING_FIRST + 9 && !plat_info()->has_browser) return;
     view_hotspot_rect(it, &x, &y, &w, &h);
     if (!interactive) return;
     int id = W_HOTSPOT + it->click_id;

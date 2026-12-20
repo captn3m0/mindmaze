@@ -57,6 +57,7 @@ typedef struct {
     int mono;
     int has_pointer;
     int has_crank;
+    int has_browser;
 } PlatInfo;
 
 const PlatInfo *plat_info(void);

@@ -38,7 +38,8 @@ buffers), nothing else.
 
 - `plat_info()` reports the screen size the core draws to, whether it is
   `mono` (only black, white and the grey dither colours exist), and
-  whether a pointer and crank exist. Playdate: 400x240, mono, crank.
+  whether a pointer, crank and `has_browser` exist (without a browser
+  the paintings are not clickable). Playdate: 400x240, mono, crank.
   SDL: 640x480 logical, colour, pointer, scaled to the window with
   letterboxing (integer scale when it fits).
 - Coordinates are screen pixels, origin top left. The core never scales

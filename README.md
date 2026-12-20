@@ -82,7 +82,7 @@ plan for eight seconds; you have five per floor.
 
 - The paintings offered to open Encarta articles. Here, confirming
   opens a random Wikipedia article from a category for that subject
-  (`article_cats` in `src/core/game.c`). On the Playdate they do nothing.
+  (`article_cats` in `src/core/game.c`). On the Playdate they are not clickable.
 - The original never plays `ATRIUM`, `FINALET`, `G-FINAL` or `KNOCK`.
   Here the atrium and ending use the three tunes, and closed doors
   knock. The placement is a guess.

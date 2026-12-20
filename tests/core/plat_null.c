@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include "plat.h"
 
-static PlatInfo info = { 400, 240, 1, 0, 1 };
+static PlatInfo info = { 400, 240, 1, 0, 1, 0 };
 const PlatInfo *plat_info(void) { return &info; }
 PlatImage *plat_image_load(const char *name) { (void)name; return NULL; }
 void plat_image_free(PlatImage *img) { (void)img; }
