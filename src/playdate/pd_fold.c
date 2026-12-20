@@ -56,9 +56,11 @@ static const char *substitute(uint32_t cp)
     case 0xa0: return " ";
     case 0xa1: return "!";
     case 0xa2: return "c";
+    case 0xa3: return "L";
     case 0xab: case 0xbb: case 0x201c: case 0x201d: return "\"";
     case 0xb0: return "o";
     case 0xb7: return ".";
+    case 0x3c0: return "pi";
     case 0x2013: case 0x2014: case 0x2212: return "-";
     case 0x2018: case 0x2019: return "'";
     case 0x2022: return "*";

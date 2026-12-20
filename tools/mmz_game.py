@@ -144,7 +144,7 @@ def build_questions(db, idx, cats):
 
 
 def _text(b):
-    return dec(b.split(b"\0", 1)[0]).strip()
+    return b.split(b"\0", 1)[0].decode("cp437").strip()
 
 
 def _question(db, o):

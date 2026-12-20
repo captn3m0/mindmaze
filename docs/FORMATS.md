@@ -113,7 +113,7 @@ History,1,"Queen of the United Kingdom ...",Victoria,Mary I,Elizabeth I,...
 - `category`: a category name from game.bin, case ignored.
 - `level`: 1 to 4, as shown in the game.
 - `answer` is always the correct choice; the game shuffles the four.
-- Text is cut at the DB's first NUL byte and trimmed.
+- Text is code page 437 in the DB, cut at its first NUL and trimmed.
 
 The loader skips the first row, blank rows and rows with an unknown
 category, a bad level or an empty field, and logs how many it skipped.

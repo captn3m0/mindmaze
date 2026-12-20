@@ -31,6 +31,7 @@ tool reads it from your ISO at build time.
 
 - DB record: u32 type, u32 clue length, clue, then 4 answers of
   (u8 length, text, u32 article ref). The first answer is correct.
+  Text is code page 437 (0xF8 degree, 0xE3 pi, 0x9C pound).
 - IDX: 36 u32 counts, bucket = category*4 + level, then per bucket the
   (u32 question id, u32 DB offset) pairs.
 - Categories (internal index): 0 Physical Science and Technology,
