@@ -1,4 +1,3 @@
-#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include "game_int.h"
@@ -162,6 +161,19 @@ static void remove_player(int index)
     if (turn >= nparty) turn = 0;
 }
 
+// Wikipedia categories per painting subject (exe order); one is picked at random per click
+static const char *const article_cats[9][7] = {
+    { "Ecology", "Genetics", "Physiology", "Botany", "Zoology", NULL },
+    { "Lists_of_countries", "Landforms", NULL },
+    { "Chemistry", "Inventions", NULL },
+    { "Anthropology", "Linguistics", "Sociology", NULL },
+    { "Hinduism", "Theology", "Epistemology", "Philosophical_theories", "Logic", NULL },
+    { "Literary_genres", "Grammar", "Painting", "Art_movements", NULL },
+    { "Film_genres", "Performing_arts", NULL },
+    { "Ball_games", "Sports_terminology", "Board_games", "Cat_breeds", "Collecting", NULL },
+    { "Cold_War", "Industrial_Revolution", "History_of_science", "Ancient_peoples", "Colonialism", NULL },
+};
+
 // painting subject order in the exe (0x51d1c8) mapped to the internal category order
 static int painting_cat(int subject)
 {
@@ -209,13 +221,11 @@ static void run_action(Action a, int arg)
         state = nparty ? S_ROOM : S_TITLE;
         break;
     case A_ARTICLE: {
-        char url[256] = "https://en.wikipedia.org/wiki/Special:Search?search=";
-        size_t n = strlen(url);
-        for (const char *c = gd.cats[painting_cat(arg)]; *c && n + 4 < sizeof url; c++) {
-            if (isalnum((unsigned char)*c)) url[n++] = *c;
-            else n += (size_t)snprintf(url + n, 4, *c == ' ' ? "+" : "%%%02X", (unsigned char)*c);
-        }
-        url[n] = 0;
+        const char *const *c = article_cats[arg % 9];
+        int n = 0;
+        while (c[n]) n++;
+        char url[160];
+        snprintf(url, sizeof url, "https://en.wikipedia.org/wiki/Special:RandomInCategory/%s", c[rng() % n]);
         plat_open_url(url);
         break;
     }
