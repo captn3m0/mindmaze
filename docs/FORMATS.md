@@ -29,7 +29,7 @@ Addresses and record layouts are in `REVERSING.md`.
 
 ```
 data/game.bin        tables and strings from the exe
-data/questions.bin   question bank
+data/questions.csv   question bank
 img/<NAME>.<ext>     every *.DI$ in MMBAG.M14, NAME without ".DI$"
 snd/<NAME>.wav       every *.WAV in MMBAG.M14, NAME without ".WAV"
 mus/<NAME>.wav       rendered music, only when a soundfont is given
@@ -100,23 +100,27 @@ u16   nextra, then { u32 va; str text }   C strings from .data: 0x51d2b8
 
 Strings keep the exe's text exactly, except `\r\n` becomes `\n`.
 
-## data/questions.bin
+## data/questions.csv
+
+UTF-8 with a BOM, CRLF line endings, RFC 4180 quoting. One header row,
+then one question per row, in IDX bucket order:
 
 ```
-char  magic[4] = "MMZQ"
-u16   version = 1
-u16   ncats = 9, u16 nlevels = 4, u16 pad = 0
-u32   nids                 highest question id + 1
-u32   count[36]            bucket = category * 4 + level, IDX order
-u16   ids[...]             each bucket's question ids, buckets in order
-u32   offset[nids]         into the record area, 0xFFFFFFFF if unused
-u32   record_bytes
-records, per question:
-        u8   type          the DB's first field
-        5 x { u16 len; u8 text[len] }   clue, correct answer, 3 wrong
+category,level,question,answer,wrong1,wrong2,wrong3
+History,1,"Queen of the United Kingdom ...",Victoria,Mary I,Elizabeth I,...
 ```
 
-Text is UTF-8 from Windows-1252 with trailing spaces removed.
+- `category`: a category name from game.bin, case ignored.
+- `level`: 1 to 4, as shown in the game.
+- `answer` is always the correct choice; the game shuffles the four.
+- Text is cut at the DB's first NUL byte and trimmed.
+
+The loader skips the first row, blank rows and rows with an unknown
+category, a bad level or an empty field, and logs how many it skipped.
+It accepts LF, CRLF or CR line ends, `,`, `;` or tab as the delimiter
+(the one the header uses most) and quoted line breaks. Bytes that do
+not form valid UTF-8 are read as Windows-1252. A row's index is its question
+id; at most 10240 rows are read.
 
 Story pages (after the extra strings in game.bin): `u16 npages`, then
 `{ str image; str text }`. Text is OCR'd from the page image, with

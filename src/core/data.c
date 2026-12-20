@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 #include "data.h"
@@ -39,11 +40,6 @@ static uint32_t rd32(Reader *r)
     uint32_t v = r->p[0] | r->p[1] << 8 | (uint32_t)r->p[2] << 16 | (uint32_t)r->p[3] << 24;
     r->p += 4;
     return v;
-}
-
-static uint32_t le32(const uint8_t *p)
-{
-    return p[0] | p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
 static const char *rdstr(Reader *r)
@@ -176,38 +172,139 @@ static int load_game(void)
     return 0;
 }
 
+typedef struct {
+    const char *p, *end;
+    char delim;
+} Csv;
+
+// One RFC 4180 field: quotes, doubled quotes, CR/LF/CRLF ends; *eol is set at a row end or EOF
+static size_t csv_field(Csv *c, char *out, size_t cap, int *eol)
+{
+    size_t n = 0;
+    int quoted = c->p < c->end && *c->p == '"';
+    *eol = 1;
+    if (quoted) c->p++;
+    while (c->p < c->end) {
+        char ch = *c->p++;
+        if (quoted && ch == '"') {
+            if (c->p < c->end && *c->p == '"') c->p++;
+            else { quoted = 0; continue; }
+        } else if (quoted && ch == '\r') {
+            if (c->p < c->end && *c->p == '\n') continue;
+            ch = '\n';
+        } else if (!quoted && ch == c->delim) {
+            *eol = 0;
+            break;
+        } else if (!quoted && (ch == '\r' || ch == '\n')) {
+            if (ch == '\r' && c->p < c->end && *c->p == '\n') c->p++;
+            break;
+        }
+        if (n + 1 < cap) out[n] = ch;
+        n++;
+    }
+    if (cap) out[n < cap ? n : cap - 1] = 0;
+    return n;
+}
+
+static char detect_delim(const char *p, const char *end)
+{
+    static const char d[3] = { ',', ';', '\t' };
+    int n[3] = { 0, 0, 0 }, q = 0, best = 0;
+    for (; p < end && (q || (*p != '\n' && *p != '\r')); p++) {
+        if (*p == '"') q = !q;
+        for (int i = 0; i < 3; i++) n[i] += !q && *p == d[i];
+    }
+    for (int i = 1; i < 3; i++)
+        if (n[i] > n[best]) best = i;
+    return d[best];
+}
+
+static char *trim(char *s)
+{
+    while (*s == ' ' || *s == '\t') s++;
+    size_t n = strlen(s);
+    while (n && (s[n - 1] == ' ' || s[n - 1] == '\t')) s[--n] = 0;
+    return s;
+}
+
+static int cat_index(const char *s)
+{
+    for (int c = 0; c < NCATS; c++) {
+        const char *a = gd.cats[c], *b = s;
+        if (!a) continue;
+        while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b)) a++, b++;
+        if (!*a && !*b) return c;
+    }
+    return -1;
+}
+
+int questions_parse(const char *text, size_t len)
+{
+    free(qb.offset);
+    free(qb.id_pool);
+    memset(&qb, 0, sizeof qb);
+    if (len >= 3 && !memcmp(text, "\xef\xbb\xbf", 3)) text += 3, len -= 3;
+    Csv c = { text, text + len, detect_delim(text, text + len) };
+    qb.text = text;
+    qb.len = len;
+    qb.delim = c.delim;
+    qb.offset = malloc(MAX_QUESTIONS * sizeof *qb.offset);
+    uint8_t *bucket = malloc(MAX_QUESTIONS);
+    if (!qb.offset || !bucket) { free(bucket); return -1; }
+    int eol, row = 1, bad = 0, first_bad = 0;
+    do csv_field(&c, NULL, 0, &eol); while (!eol);
+    while (c.p < c.end) {
+        const char *start = c.p;
+        char cat[64], lv[8];
+        size_t tlen[5] = { 0 }, total = 0;
+        int nf = 0;
+        row++;
+        do {
+            size_t n = csv_field(&c, nf == 0 ? cat : nf == 1 ? lv : NULL, nf == 0 ? sizeof cat : nf == 1 ? sizeof lv : 0, &eol);
+            if (nf >= 2 && nf < 7) tlen[nf - 2] = n;
+            total += n;
+            nf++;
+        } while (!eol);
+        if (!total) continue;
+        char *l = nf > 1 ? trim(lv) : "";
+        int k = cat_index(trim(cat)), ok = nf >= 7 && k >= 0 && l[0] >= '1' && l[0] <= '0' + NLEVELS && !l[1];
+        for (int i = 0; i < 5; i++) ok = ok && tlen[i];
+        if (!ok) {
+            if (!bad++) first_bad = row;
+            continue;
+        }
+        if (qb.n == MAX_QUESTIONS) {
+            plat_log("data/questions.csv: more than %d questions, the rest are ignored", MAX_QUESTIONS);
+            break;
+        }
+        qb.offset[qb.n] = (uint32_t)(start - text);
+        bucket[qb.n++] = (uint8_t)(k * NLEVELS + l[0] - '1');
+    }
+    if (bad) plat_log("data/questions.csv: skipped %d bad rows, the first is row %d", bad, first_bad);
+    qb.id_pool = qb.n ? malloc(qb.n * sizeof *qb.id_pool) : NULL;
+    if (!qb.id_pool) {
+        free(bucket);
+        plat_log("data/questions.csv: no questions");
+        return -1;
+    }
+    uint32_t next[NBUCKETS], pos = 0;
+    for (uint32_t i = 0; i < qb.n; i++) qb.count[bucket[i]]++;
+    for (int b = 0; b < NBUCKETS; b++) {
+        next[b] = pos;
+        qb.ids[b] = qb.id_pool + pos;
+        pos += qb.count[b];
+    }
+    for (uint32_t i = 0; i < qb.n; i++) qb.id_pool[next[bucket[i]]++] = (uint16_t)i;
+    free(bucket);
+    return 0;
+}
+
 static int load_questions(void)
 {
     size_t len;
-    quest_buf = plat_file_read("data/questions.bin", &len);
-    if (!quest_buf) { plat_log("data/questions.bin missing"); return -1; }
-    Reader r = { quest_buf, quest_buf + len, 0 };
-    if (len < 16 || memcmp(quest_buf, "MMZQ", 4)) { plat_log("data/questions.bin: bad magic"); return -1; }
-    r.p += 4;
-    if (rd16(&r) != 1 || rd16(&r) != NCATS || rd16(&r) != NLEVELS) {
-        plat_log("data/questions.bin: unexpected layout");
-        return -1;
-    }
-    rd16(&r);
-    qb.nids = rd32(&r);
-    uint32_t total = 0;
-    for (int b = 0; b < NBUCKETS; b++) {
-        qb.count[b] = rd32(&r);
-        total += qb.count[b];
-    }
-    for (int b = 0; b < NBUCKETS; b++) {
-        qb.ids[b] = (const uint16_t *)r.p;
-        r.p += 2 * qb.count[b];
-    }
-    qb.offset = (const uint32_t *)r.p;
-    r.p += 4 * (size_t)qb.nids;
-    qb.record_bytes = rd32(&r);
-    qb.records = r.p;
-    if (r.bad || r.p + qb.record_bytes > r.end || total == 0) {
-        plat_log("data/questions.bin: truncated");
-        return -1;
-    }
-    return 0;
+    quest_buf = plat_file_read("data/questions.csv", &len);
+    if (!quest_buf) { plat_log("data/questions.csv missing, rebuild the asset pack"); return -1; }
+    return questions_parse((const char *)quest_buf, len);
 }
 
 int data_load(void)
@@ -227,6 +324,8 @@ void data_free(void)
     free(gd.ui_ids);
     free((void *)gd.ui_text);
     free(string_pool);
+    free(qb.offset);
+    free(qb.id_pool);
     plat_free(game_buf);
     plat_free(quest_buf);
     memset(&gd, 0, sizeof gd);
@@ -269,31 +368,71 @@ const Speaker *data_speaker(int id)
 
 int bucket_id(int bucket, int i)
 {
-    const uint8_t *p = (const uint8_t *)qb.ids[bucket] + 2 * i;
-    return p[0] | p[1] << 8;
+    return qb.ids[bucket][i];
 }
 
-static void copy_text(char *dst, size_t cap, const uint8_t *src, unsigned n)
+static const uint16_t cp1252[32] = {
+    0x20ac, 0, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0, 0x17d, 0,
+    0, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0, 0x17e, 0x178,
+};
+
+static int utf8_valid(const uint8_t *s)
 {
-    if (n >= cap) n = (unsigned)cap - 1;
-    memcpy(dst, src, n);
-    dst[n] = 0;
+    int n = s[0] < 0x80 ? 1 : s[0] < 0xc2 ? 0 : s[0] < 0xe0 ? 2 : s[0] < 0xf0 ? 3 : s[0] < 0xf5 ? 4 : 0;
+    for (int i = 1; i < n; i++)
+        if ((s[i] & 0xc0) != 0x80) return 0;
+    return n;
+}
+
+static void to_utf8(char *dst, size_t cap, const char *src)
+{
+    const uint8_t *s = (const uint8_t *)src;
+    size_t o = 0;
+    while (*s) {
+        uint8_t tmp[3];
+        const uint8_t *from = s;
+        int n = utf8_valid(s);
+        if (n) {
+            s += n;
+        } else {
+            unsigned cp = *s >= 0xa0 ? *s : cp1252[*s - 0x80];
+            if (!cp) cp = '?';
+            if (cp < 0x80) {
+                tmp[0] = (uint8_t)cp;
+                n = 1;
+            } else if (cp < 0x800) {
+                tmp[0] = (uint8_t)(0xc0 | cp >> 6);
+                tmp[1] = (uint8_t)(0x80 | (cp & 0x3f));
+                n = 2;
+            } else {
+                tmp[0] = (uint8_t)(0xe0 | cp >> 12);
+                tmp[1] = (uint8_t)(0x80 | (cp >> 6 & 0x3f));
+                tmp[2] = (uint8_t)(0x80 | (cp & 0x3f));
+                n = 3;
+            }
+            from = tmp;
+            s++;
+        }
+        if (o + (size_t)n >= cap) break;
+        memcpy(dst + o, from, (size_t)n);
+        o += (size_t)n;
+    }
+    dst[o] = 0;
 }
 
 int question_get(int id, Question *q)
 {
-    if (id < 0 || (uint32_t)id >= qb.nids) return -1;
-    uint32_t off = le32((const uint8_t *)qb.offset + 4 * id);
-    if (off == 0xffffffffu || off >= qb.record_bytes) return -1;
-    Reader r = { qb.records + off, qb.records + qb.record_bytes, 0 };
-    q->id = id;
-    q->type = rd8(&r);
+    static char raw[sizeof ((Question *)0)->clue];
+    if (id < 0 || (uint32_t)id >= qb.n) return -1;
+    Csv c = { qb.text + qb.offset[id], qb.text + qb.len, qb.delim };
+    int eol;
+    csv_field(&c, NULL, 0, &eol);
+    csv_field(&c, NULL, 0, &eol);
     for (int i = 0; i < 5; i++) {
-        unsigned n = rd16(&r);
-        if (r.p + n > r.end) return -1;
-        if (i == 0) copy_text(q->clue, sizeof q->clue, r.p, n);
-        else copy_text(q->answer[i - 1], sizeof q->answer[0], r.p, n);
-        r.p += n;
+        csv_field(&c, raw, sizeof raw, &eol);
+        if (i == 0) to_utf8(q->clue, sizeof q->clue, raw);
+        else to_utf8(q->answer[i - 1], sizeof q->answer[0], raw);
     }
-    return r.bad ? -1 : 0;
+    q->id = id;
+    return 0;
 }

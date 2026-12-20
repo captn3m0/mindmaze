@@ -1,8 +1,9 @@
 #ifndef MM_QUIZ_H
 #define MM_QUIZ_H
 #include <stdint.h>
+#include "data.h"
 
-enum { AREA_ALL = -1, QUIZ_MAX_IDS = 10240, QUIZ_LIST = 640 };
+enum { AREA_ALL = -1, QUIZ_MAX_IDS = MAX_QUESTIONS, QUIZ_LIST = 640 };
 
 typedef struct {
     uint8_t answered[QUIZ_MAX_IDS / 8];

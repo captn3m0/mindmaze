@@ -1,4 +1,6 @@
-"""Build data/game.bin and data/questions.bin from the CD files."""
+"""Build data/game.bin and data/questions.csv from the CD files."""
+import csv
+import io
 import struct
 from pe import PE
 import rsrc
@@ -119,39 +121,34 @@ def build_game(exe_bytes, mono, scale, pages=None):
     return bytes(out), {"items": items, "groups": groups}
 
 
-def build_questions(db, idx):
+QUESTION_HEADER = ("category", "level", "question", "answer", "wrong1", "wrong2", "wrong3")
+
+
+def category_names(exe_bytes):
+    res = rsrc.strings(PE.from_bytes(exe_bytes))
+    return [res[i].replace("\r\n", "\n") for i in CAT_IDS]
+
+
+def build_questions(db, idx, cats):
     counts = struct.unpack_from("<36I", idx, 0)
-    total = sum(counts)
-    pairs = struct.unpack_from("<%dI" % (2 * total), idx, 144)
-    buckets, pos = [], 0
-    for c in counts:
-        buckets.append(list(zip(pairs[pos * 2:(pos + c) * 2:2], pairs[pos * 2 + 1:(pos + c) * 2:2])))
+    offs = struct.unpack_from("<%dI" % (2 * sum(counts)), idx, 144)[1::2]
+    f = io.StringIO()
+    w = csv.writer(f, lineterminator="\r\n")
+    w.writerow(QUESTION_HEADER)
+    pos = 0
+    for b, c in enumerate(counts):
+        for doff in offs[pos:pos + c]:
+            w.writerow([cats[b // 4], b % 4 + 1] + _question(db, doff))
         pos += c
-    nids = max(pairs[0::2]) + 1
-    offsets = [0xFFFFFFFF] * nids
-    rec = bytearray()
-    for b in buckets:
-        for qid, doff in b:
-            if offsets[qid] != 0xFFFFFFFF:
-                continue
-            offsets[qid] = len(rec)
-            rec += _question(db, doff)
-    out = bytearray(b"MMZQ")
-    out += struct.pack("<HHHHI", 1, 9, 4, 0, nids)
-    out += struct.pack("<36I", *counts)
-    for b in buckets:
-        out += struct.pack("<%dH" % len(b), *[q for q, _ in b])
-    out += struct.pack("<%dI" % nids, *offsets)
-    out += struct.pack("<I", len(rec)) + rec
-    return bytes(out)
+    return f.getvalue().encode("utf-8-sig")
 
 
 def _text(b):
-    return dec(b).rstrip(" ").encode("utf-8")
+    return dec(b.split(b"\0", 1)[0]).strip()
 
 
 def _question(db, o):
-    typ, n = struct.unpack_from("<II", db, o)
+    n = struct.unpack_from("<I", db, o + 4)[0]
     o += 8
     parts = [_text(db[o:o + n])]
     o += n
@@ -159,7 +156,4 @@ def _question(db, o):
         ln = db[o]
         parts.append(_text(db[o + 1:o + 1 + ln]))
         o += 1 + ln + 4
-    r = bytearray([typ & 0xFF])
-    for t in parts[:5]:
-        r += struct.pack("<H", len(t)) + t
-    return bytes(r)
+    return parts

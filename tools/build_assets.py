@@ -145,8 +145,9 @@ def main():
     gdata, _ = game.build_game(files["ENCARTA/ENC9632.EXE"], mono, scale, pages)
     mono = 2 if web else int(mono)
     write(out, "data/game.bin", gdata)
-    write(out, "data/questions.bin",
-          game.build_questions(files["ENCYC96/MINDMAZE.DB"], files["ENCYC96/MINDMAZE.IDX"]))
+    cats = game.category_names(files["ENCARTA/ENC9632.EXE"])
+    write(out, "data/questions.csv",
+          game.build_questions(files["ENCYC96/MINDMAZE.DB"], files["ENCYC96/MINDMAZE.IDX"], cats))
 
     names = [n for n in bag.files if not n.startswith("|")]
     imgs = [(n[:-4], bag.read(n), mono) for n in names if n.upper().endswith(".DI$")]

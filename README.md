@@ -42,6 +42,8 @@ about 94 MB), `build/pack/web` (PNG art, 22 kHz IMA ADPCM audio,
 17 MB; `make web` turns the audio into OGG) and `build/pack/mono` (scaled and dithered to 1 bit, with a
 launcher card, about 9 MB). `make pdx` bundles the mono pack.
 `SOUNDFONT` defaults to the first `orig/soundfont/*.sf2`.
+Each pack's questions are in `data/questions.csv`, which any
+spreadsheet can open and edit (`docs/FORMATS.md`).
 
 `make web` writes plain files, not one bundle: `pack/` holds the data,
 art and fonts, listed in `manifest.json`, and the audio stays as OGG

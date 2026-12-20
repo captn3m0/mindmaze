@@ -81,6 +81,27 @@ static void test_questions(void)
     CHECK(quiz_next(&quiz, 1, AREA_ALL, &cat) >= 0 && cat != 3, "all areas skips exhausted category");
 }
 
+static void test_csv(void)
+{
+    static const char t1[] = "\xef\xbb\xbf" "category,level,question,answer,wrong1,wrong2,wrong3\r\n"
+        "History,1,\"Who said \"\"hi\"\", then left?\",Ann,\"Bob, Jr.\",Cy,Di\r\n"
+        "\r\n,,,,,,\r\nNowhere,1,Q,A,B,C,D\r\nhistory,5,Q,A,B,C,D\r\nHistory,2,Q,A,B\r\n"
+        " geography ,4,\"Two\r\nlines\",Caf\xe9,\x93q\x94,B,C";
+    Question q;
+    CHECK(questions_parse(t1, sizeof t1 - 1) == 0 && qb.n == 2, "csv rows %u", qb.n);
+    CHECK(qb.count[3 * NLEVELS] == 1 && qb.count[2 * NLEVELS + 3] == 1, "csv buckets");
+    CHECK(question_get(0, &q) == 0 && !strcmp(q.clue, "Who said \"hi\", then left?")
+          && !strcmp(q.answer[0], "Ann") && !strcmp(q.answer[1], "Bob, Jr.") && !strcmp(q.answer[3], "Di"), "csv quoting");
+    CHECK(question_get(1, &q) == 0 && !strcmp(q.clue, "Two\nlines") && !strcmp(q.answer[0], "Caf\xc3\xa9")
+          && !strcmp(q.answer[1], "\xe2\x80\x9cq\xe2\x80\x9d") && !strcmp(q.answer[3], "C"), "csv newline, cp1252, EOF");
+    static const char t2[] = "category;level;question;answer;wrong1;wrong2;wrong3\rSports, Hobbies, and Pets;3;Q?;Yes;No;Maybe;Never\r";
+    CHECK(questions_parse(t2, sizeof t2 - 1) == 0 && qb.n == 1 && qb.count[8 * NLEVELS + 2] == 1, "csv semicolons, CR");
+    CHECK(question_get(0, &q) == 0 && !strcmp(q.clue, "Q?") && !strcmp(q.answer[3], "Never"), "csv last field");
+    static const char t3[] = "category\tlevel\tquestion\tanswer\twrong1\twrong2\twrong3\nLife Science\t1\tQ\tA\tB\tC\tD\n";
+    CHECK(questions_parse(t3, sizeof t3 - 1) == 0 && qb.n == 1 && qb.count[NLEVELS] == 1, "csv tabs");
+    CHECK(questions_parse(t3, 52) != 0, "csv without questions rejected");
+}
+
 int main(void)
 {
     if (data_load()) { printf("FAIL: no pack (set MM_PACK)\n"); return 1; }
@@ -88,6 +109,7 @@ int main(void)
     CHECK(gd.nextra == 3 && strstr(data_extra(0x51d2b8, ""), "award"), "extra strings");
     test_mazes();
     test_questions();
+    test_csv();
     printf("%s (%d failures)\n", failures ? "FAILED" : "ok", failures);
     return failures != 0;
 }

@@ -2,7 +2,9 @@
 # /// script
 # requires-python = ">=3.10"
 # ///
-"""Dump a pack's data/game.bin and data/questions.bin as readable text."""
+"""Dump a pack's data/game.bin and summarise data/questions.csv."""
+import collections
+import csv
 import os
 import struct
 import sys
@@ -93,39 +95,19 @@ def game(path):
 
 
 def questions(path):
-    r = R(open(path, "rb").read())
-    assert r.raw(4) == b"MMZQ", "bad magic"
-    ver, nc, nl, _pad = r.u("HHHH")
-    nids = r.u("I")
-    counts = r.u("36I")
-    print(f"== questions.bin version {ver} categories={nc} levels={nl} nids={nids}")
-    print(f"questions: {sum(counts)} in {len(counts)} buckets")
-    ids = []
-    for c in counts:
-        ids.append(list(r.u(f"{c}H")) if c > 1 else ([r.u("H")] if c else []))
-    for b, c in enumerate(counts):
-        print(f"  bucket {b:2d} (cat {b // 4} level {b % 4}): {c}")
-    offs = r.u(f"{nids}I")
-    nrec = r.u("I")
-    base = r.o
-
-    def rec(qid):
-        o = base + offs[qid]
-        typ = r.d[o]
-        o += 1
-        out = []
-        for _ in range(5):
-            ln = struct.unpack_from("<H", r.d, o)[0]
-            out.append(r.d[o + 2:o + 2 + ln].decode("utf-8"))
-            o += 2 + ln
-        return typ, out
-
-    for b in (0, 13, 35):
-        for qid in ids[b][:2]:
-            typ, t = rec(qid)
-            print(f"  sample id {qid} bucket {b} type {typ}: {short(t[0], 90)}")
-            print(f"    correct: {short(t[1])} | wrong: {short(t[2], 30)}; {short(t[3], 30)}; {short(t[4], 30)}")
-    print(f"record bytes: {nrec}")
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        head = f.readline()
+        f.seek(0)
+        rows = list(csv.reader(f, delimiter=max(",;\t", key=head.count)))
+    print(f"== questions.csv columns: {', '.join(rows[0])}")
+    rows = [r for r in rows[1:] if len(r) >= 7]
+    counts = collections.Counter((r[0], r[1]) for r in rows)
+    print(f"questions: {len(rows)} in {len(counts)} buckets")
+    for (cat, lv), c in counts.items():
+        print(f"  {cat}, level {lv}: {c}")
+    for r in rows[:2] + rows[-2:]:
+        print(f"  sample {r[0]}, level {r[1]}: {short(r[2], 90)}")
+        print(f"    answer: {short(r[3])} | wrong: {short(r[4], 30)}; {short(r[5], 30)}; {short(r[6], 30)}")
 
 
 def wav_info(path):
@@ -163,7 +145,7 @@ def main():
     root = sys.argv[1]
     game(os.path.join(root, "data", "game.bin"))
     print()
-    questions(os.path.join(root, "data", "questions.bin"))
+    questions(os.path.join(root, "data", "questions.csv"))
     print()
     listing(root)
 

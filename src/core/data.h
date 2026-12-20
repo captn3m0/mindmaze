@@ -1,9 +1,10 @@
 #ifndef MM_DATA_H
 #define MM_DATA_H
+#include <stddef.h>
 #include <stdint.h>
 
 enum { GRP_DOORS, GRP_FLOORS, GRP_CEILINGS, GRP_WALLS, GRP_CHARS, GRP_FURN, GRP_COUNT };
-enum { NCATS = 9, NLEVELS = 4, NBUCKETS = NCATS * NLEVELS };
+enum { NCATS = 9, NLEVELS = 4, NBUCKETS = NCATS * NLEVELS, MAX_QUESTIONS = 10240 };
 
 typedef struct {
     const char *name;
@@ -54,16 +55,18 @@ typedef struct {
 } GameData;
 
 typedef struct {
-    uint32_t nids;
+    uint32_t n;
     uint32_t count[NBUCKETS];
     const uint16_t *ids[NBUCKETS];
-    const uint32_t *offset;
-    const uint8_t *records;
-    uint32_t record_bytes;
+    uint32_t *offset;
+    uint16_t *id_pool;
+    const char *text;
+    size_t len;
+    char delim;
 } QuestionBank;
 
 typedef struct {
-    int id, type;
+    int id;
     char clue[1024];
     char answer[4][256];
 } Question;
@@ -77,6 +80,7 @@ const char *data_ui(int res_id);
 const char *data_extra(uint32_t va, const char *fallback);
 const char *data_story(const char *image);
 const Item *data_item(int group, int index);
+int questions_parse(const char *text, size_t len);
 int question_get(int id, Question *q);
 int bucket_id(int bucket, int i);
 const Speaker *data_speaker(int id);
