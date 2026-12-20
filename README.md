@@ -109,11 +109,12 @@ plan for eight seconds; you have five per floor.
 | `src/playdate/` | Playdate backend |
 | `tools/` | asset pack builder and inspectors (`docs/FORMATS.md`) |
 | `tests/` | core unit tests, backend smoke tests, stand-in core |
+| `third_party/playghost` | headless Playdate host for `make test-pd` (submodule) |
 
 ```sh
 make test-core              # maze invariants, question bank, quiz
 make test-sdl               # headless runs with screenshots
-make test-pd                # needs ../vvvvvv/playdate/hostpd
+make test-pd                # builds the playghost submodule, needs the SDK
 make deploy-pd              # copy to a USB-connected Playdate and run it
 uv run tools/pack_info.py build/pack/mono
 build/sdl/mindmaze --headless --script FILE --shots DIR --seed N

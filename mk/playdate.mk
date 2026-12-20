@@ -5,8 +5,8 @@ PD_PDX    := $(B)/MindMaze.pdx
 PD_VERSION ?= 0.1
 PD_BUILD  ?= $(shell expr $$(date +%s) / 60)
 PD_FONTS  := $(PD_SDK)/Resources/Fonts
-HOSTPD_DIR ?= $(abspath $(CURDIR)/../vvvvvv/playdate/hostpd)
-HOSTPD     ?= $(HOSTPD_DIR)/hostpd
+PLAYGHOST_DIR ?= third_party/playghost
+PLAYGHOST     ?= $(PLAYGHOST_DIR)/playghost
 PD_TEST_PACK := $(B)/testpack-mono
 
 PD_SRCS  := $(sort $(wildcard src/playdate/*.c))
@@ -97,8 +97,9 @@ pd-testpack: $(PD_TEST_PACK)/.done
 $(PD_B)/fold_test: tests/playdate/fold_test.c src/playdate/pd_fold.c src/playdate/pd_priv.h
 	$(Q)gcc -std=gnu99 -DTARGET_EXTENSION=1 $(PD_WARN) -Isrc/playdate -I$(PD_SDK)/C_API -o $@ tests/playdate/fold_test.c src/playdate/pd_fold.c
 
-$(HOSTPD):
-	$(MAKE) -C $(HOSTPD_DIR)
+$(PLAYGHOST): FORCE
+	$(Q)test -f $(PLAYGHOST_DIR)/Makefile || git submodule update --init --recursive $(PLAYGHOST_DIR)
+	$(Q)$(MAKE) -C $(PLAYGHOST_DIR) SDK=$(PD_SDK)
 
 $(PD_B)/test.pdx: $(PD_SIM_SO) $(PD_TEST_PACK)/.done FORCE
 	$(call pd_bundle,$(PD_TEST_PACK),$@,$(PD_SIM_SO))
@@ -106,12 +107,12 @@ $(PD_B)/test.pdx: $(PD_SIM_SO) $(PD_TEST_PACK)/.done FORCE
 $(PD_B)/real.pdx: $(PD_SIM_SO) FORCE
 	$(call pd_bundle,$(PACK_MONO),$@,$(PD_SIM_SO))
 
-test-pd: $(PD_B)/fold_test $(PD_B)/test.pdx $(if $(wildcard $(PACK_MONO)),$(PD_B)/real.pdx) $(HOSTPD)
+test-pd: $(PD_B)/fold_test $(PD_B)/test.pdx $(if $(wildcard $(PACK_MONO)),$(PD_B)/real.pdx) $(PLAYGHOST)
 	$(Q)$(PD_B)/fold_test
 	$(Q)rm -rf $(PD_B)/test-data $(PD_B)/test-shots
-	$(Q)$(HOSTPD) --pdx $(PD_B)/test.pdx --data $(PD_B)/test-data --script tests/playdate/smoke.script --shots $(PD_B)/test-shots --poison > $(PD_B)/test.log 2>&1 || { tail -30 $(PD_B)/test.log; exit 1; }
+	$(Q)$(PLAYGHOST) --pdx $(PD_B)/test.pdx --data $(PD_B)/test-data --script tests/playdate/smoke.script --shots $(PD_B)/test-shots --poison > $(PD_B)/test.log 2>&1 || { tail -30 $(PD_B)/test.log; exit 1; }
 	@echo "  frames in $(PD_B)/test-shots, log $(PD_B)/test.log"
-	$(Q)if [ -d $(PACK_MONO) ]; then rm -rf $(PD_B)/real-data $(PD_B)/real-shots; $(HOSTPD) --pdx $(PD_B)/real.pdx --data $(PD_B)/real-data --frames 60 --shots $(PD_B)/real-shots --shot-every 30 > $(PD_B)/real.log 2>&1 || { tail -30 $(PD_B)/real.log; exit 1; }; echo "  real pack frames in $(PD_B)/real-shots"; fi
+	$(Q)if [ -d $(PACK_MONO) ]; then rm -rf $(PD_B)/real-data $(PD_B)/real-shots; $(PLAYGHOST) --pdx $(PD_B)/real.pdx --data $(PD_B)/real-data --frames 60 --shots $(PD_B)/real-shots --shot-every 30 > $(PD_B)/real.log 2>&1 || { tail -30 $(PD_B)/real.log; exit 1; }; echo "  real pack frames in $(PD_B)/real-shots"; fi
 
 pd-clean:
 	rm -rf $(PD_B) $(PD_PDX) $(PD_TEST_PACK)

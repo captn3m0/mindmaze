@@ -1,0 +1,3 @@
+[submodule "third_party/playghost"]
+	path = third_party/playghost
+	url = https://github.com/captn3m0/playghost
