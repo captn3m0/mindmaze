@@ -116,6 +116,12 @@ build/sdl/mindmaze --headless --script FILE --shots DIR --seed N
 build/sdl/mindmaze --mono --lcd   # Playdate screen, fonts and art on desktop
 ```
 
+On a Playdate, an `autorun.txt` in the game's data folder
+(`Data/in.captnemo.mindmaze/`) scripts captures: `seed N`, `state NAME`
+(title, roster, room, atrium, map, question, talk, scroll, ending),
+`wait FRAMES`, `shot NAME` (writes `shots/NAME.pbm`) and `quit`. Turn the
+files into site images with `uv run --with pillow tools/pbm_png.py IN OUT`.
+
 A new backend implements `plat.h` and calls `game_init` and
 `game_frame`; the core adapts to the screen size and to colour or
 mono. `STUB=1` builds a backend against `tests/stub/game_stub.c`.

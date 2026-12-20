@@ -18,5 +18,6 @@ int game_option(GameCommand cmd);
 void game_pause(void);
 void game_resume(void);
 void game_shutdown(void);
+int game_goto(const char *name);
 
 #endif

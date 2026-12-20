@@ -1055,3 +1055,58 @@ void game_shutdown(void)
     ncache = 0;
     data_free();
 }
+
+static void goto_room(int award)
+{
+    nparty = 0;
+    turn = 0;
+    init_player(&party[nparty++], data_ui(0x7173), -1, 0, award);
+    state = S_ROOM;
+    audio_ambient(1);
+}
+
+// Jumps straight to a screen for scripted captures; returns 0 on success
+int game_goto(const char *name)
+{
+    msg.active = 0;
+    panel_open = 0;
+    if (!strcmp(name, "title")) {
+        nparty = 0;
+        state = S_TITLE;
+    } else if (!strcmp(name, "roster")) {
+        nparty = 0;
+        state = S_ROSTER;
+        memset(selected, 0, sizeof selected);
+        tourist = 0;
+        ui_set_focus(nroster ? W_ROSTER : W_NEW);
+    } else if (!strcmp(name, "room")) {
+        goto_room(0);
+    } else if (!strcmp(name, "atrium")) {
+        goto_room(MASTER_AWARD);
+    } else if (!strcmp(name, "map")) {
+        goto_room(0);
+        current()->maze.lit = 1;
+        if (!L.panel_in_hud) panel_open = 1;
+    } else if (!strcmp(name, "question")) {
+        goto_room(0);
+        for (int d = 0; d <= DIR_W; d++) {
+            if (maze_has_door(maze_here(&current()->maze), d)) {
+                ask_question(current(), d);
+                break;
+            }
+        }
+    } else if (!strcmp(name, "talk")) {
+        goto_room(0);
+        speak(7 + rng() % gd.nspeakers, A_NONE);
+    } else if (!strcmp(name, "scroll")) {
+        goto_room(0);
+        start_story(gd.open, gd.nopen, A_START);
+    } else if (!strcmp(name, "ending")) {
+        goto_room(MASTER_AWARD);
+        const char *page = gd.nend ? gd.end[rng() % gd.nend] : NULL;
+        start_story(&page, page ? 1 : 0, A_FINISHED);
+    } else {
+        return -1;
+    }
+    return 0;
+}

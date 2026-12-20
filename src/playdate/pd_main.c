@@ -34,6 +34,7 @@ static int frame(int kb_visible)
         pd->system->getCrankChange();
     }
     int drew = game_frame(&in, dt > 100 ? 100 : dt);
+    if (pd_autorun_step()) quit_requested = 1;
     if (quit_requested) pd->system->exitToLauncher();
     return drew;
 }
@@ -172,6 +173,7 @@ int eventHandler(PlaydateAPI *playdate, PDSystemEvent event, uint32_t arg)
             init_failed = 1;
             pd_show_error("MindMaze could not start: game data missing. See the log.");
         }
+        if (!init_failed) pd_autorun_load();
         build_menu();
         break;
     case kEventInitLua: {

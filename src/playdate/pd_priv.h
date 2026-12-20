@@ -18,4 +18,7 @@ void pd_audio_init(void);
 void pd_audio_shutdown(void);
 void pd_show_error(const char *msg);
 
+void pd_autorun_load(void);
+int pd_autorun_step(void);
+
 #endif
