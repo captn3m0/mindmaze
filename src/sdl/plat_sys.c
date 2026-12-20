@@ -10,9 +10,18 @@
 
 Backend sdl_be;
 
+#ifdef __EMSCRIPTEN__
+EM_JS_DEPS(mmurl, "$UTF8ToString");
+EM_JS(void, mm_open_url, (const char *url), { window.open(UTF8ToString(url), '_blank', 'noopener'); });
+#endif
+
 void plat_open_url(const char *url)
 {
+#ifdef __EMSCRIPTEN__
+    mm_open_url(url);
+#else
     if (!sdl_be.headless) SDL_OpenURL(url);
+#endif
 }
 
 char *sdl_pack_path(const char *rel)
