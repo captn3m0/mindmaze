@@ -18,6 +18,9 @@ function mmLoadAssets() {
                 Module.setStatus('Loading ' + (++done) + ' / ' + files.length);
             });
         }));
+    }).then(function () {
+        var face = new FontFace('MMFraktur', FS.readFile('/pack/fonts/UnifrakturMaguntia-Book.ttf'));
+        return face.load().then(function () { document.fonts.add(face); });
     }).then(function () { removeRunDependency('assets'); }, fail);
 }
 

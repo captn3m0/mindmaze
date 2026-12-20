@@ -430,7 +430,6 @@ int main(int argc, char **argv)
     }
 #ifdef __EMSCRIPTEN__
     if (!sdl_be.pack[0]) snprintf(sdl_be.pack, sizeof sdl_be.pack, "/pack");
-    if (!sdl_be.font[0]) snprintf(sdl_be.font, sizeof sdl_be.font, "/fonts/NotoSerif-Regular.ttf");
 #endif
     if (!sdl_be.pack[0]) {
         const char *base = SDL_GetBasePath();

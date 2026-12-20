@@ -1,7 +1,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __EMSCRIPTEN__
+#include "web/webttf.h"
+#else
 #include <SDL3_ttf/SDL_ttf.h>
+#endif
 #include "sdl_int.h"
 
 struct PlatImage {
@@ -48,6 +52,12 @@ static int find_font_files(char *reg, char *bold, char *ital, size_t n)
 {
     FILE *p;
     reg[0] = bold[0] = ital[0] = 0;
+#ifdef __EMSCRIPTEN__
+    snprintf(reg, n, "web-regular");
+    snprintf(bold, n, "web-bold");
+    snprintf(ital, n, "web-italic");
+    return 1;
+#endif
     if (sdl_be.font[0]) {
         const char *s = strstr(sdl_be.font, "Regular");
         snprintf(reg, n, "%s", sdl_be.font);
