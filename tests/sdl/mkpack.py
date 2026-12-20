@@ -26,5 +26,4 @@ dib += struct.pack("<IIII", 0xFF0000, 0xFF00, 0xFF, 0xFF000000) + b"BGRs" + byte
 dib = dib[:108]
 open(out + "/img/TITLESCR.bmp", "wb").write(hdr + dib + rows)
 
-g = b"MMZG" + struct.pack("<6H", 2, 0, 636, 301, 0, 0)
-open(out + "/data/game.bin", "wb").write(g)
+open(out + "/data/items.csv", "w").write("group,name\n")

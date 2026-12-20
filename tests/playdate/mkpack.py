@@ -68,11 +68,10 @@ def make_audio():
     open(os.path.join(out, "mid", "QUESTION.mid"), "wb").write(b"MThd" + struct.pack(">IHHH", 6, 0, 1, 480) + trk)
 
 
-def make_game_bin():
-    b = b"MMZG" + struct.pack("<6H", 2, 1, 636, 301, 0, 0)
-    open(os.path.join(out, "data", "game.bin"), "wb").write(b)
+def make_items():
+    open(os.path.join(out, "data", "items.csv"), "w").write("group,name\n")
 
 
 make_image()
 make_audio()
-make_game_bin()
+make_items()

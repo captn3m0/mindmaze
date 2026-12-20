@@ -11,8 +11,8 @@ static char last[64] = "none";
 int game_init(void)
 {
     size_t n = 0;
-    void *gb = plat_file_read("data/game.bin", &n);
-    plat_log("stub: data/game.bin %s (%u bytes)", gb ? "found" : "missing", (unsigned)n);
+    void *gb = plat_file_read("data/items.csv", &n);
+    plat_log("stub: data/items.csv %s (%u bytes)", gb ? "found" : "missing", (unsigned)n);
     plat_free(gb);
     img = plat_image_load("TITLESCR");
     return 0;

@@ -28,76 +28,6 @@ const char *const end_pages[NEND] = { "END1", "END2", "END3", "END4", "END5", "E
 static uint8_t *quest_buf;
 static char *ui_buf, *story_buf, *speech_buf[NSPEAKERS];
 
-typedef struct {
-    const uint8_t *p, *end;
-    int bad;
-} Reader;
-
-static unsigned rd8(Reader *r)
-{
-    if (r->p + 1 > r->end) { r->bad = 1; return 0; }
-    return *r->p++;
-}
-
-static unsigned rd16(Reader *r)
-{
-    if (r->p + 2 > r->end) { r->bad = 1; return 0; }
-    unsigned v = r->p[0] | r->p[1] << 8;
-    r->p += 2;
-    return v;
-}
-
-static int rds16(Reader *r)
-{
-    return (int16_t)rd16(r);
-}
-
-static int load_game(void)
-{
-    size_t len;
-    uint8_t *buf = plat_file_read("data/game.bin", &len);
-    if (!buf) { plat_log("data/game.bin missing"); return -1; }
-    Reader r = { buf + 4, buf + len, 0 };
-    if (len < 6 || memcmp(buf, "MMZG", 4) || rd16(&r) != 2) {
-        plat_free(buf);
-        plat_log("data/game.bin: old or unknown format, rebuild the asset pack");
-        return -1;
-    }
-    gd.mono = rd16(&r);
-    gd.scene_w = rd16(&r);
-    gd.scene_h = rd16(&r);
-    gd.nitems = rd16(&r);
-    gd.items = calloc(gd.nitems ? gd.nitems : 1, sizeof *gd.items);
-    for (int i = 0; gd.items && i < gd.nitems && !r.bad; i++) {
-        Item *it = &gd.items[i];
-        unsigned n = rd8(&r);
-        if (r.p + n > r.end) { r.bad = 1; break; }
-        memcpy(it->name, r.p, n < sizeof it->name ? n : sizeof it->name - 1);
-        r.p += n;
-        it->x = rds16(&r);
-        it->y = rds16(&r);
-        it->hl = rds16(&r);
-        it->ht = rds16(&r);
-        it->hr = rds16(&r);
-        it->hb = rds16(&r);
-        it->masked = rd8(&r);
-        for (int z = 0; z < 7; z++) it->zones[z] = rd8(&r);
-        it->click_id = rd16(&r);
-        it->flags = rd16(&r);
-    }
-    int ng = rd16(&r);
-    for (int i = 0; i < ng; i++) {
-        int first = rd16(&r), count = rd16(&r);
-        if (i < GRP_COUNT) { gd.groups[i].first = first; gd.groups[i].count = count; }
-    }
-    plat_free(buf);
-    if (!gd.items || r.bad || gd.nitems < 72) {
-        plat_log("data/game.bin: truncated or inconsistent");
-        return -1;
-    }
-    return 0;
-}
-
 // Text files: a BOM is skipped, CRLF and CR become LF, spaces before a line end are dropped
 static char *load_text(const char *path)
 {
@@ -287,12 +217,12 @@ static char *trim(char *s)
     return s;
 }
 
-static int cat_index(const char *s)
+static int find_name(const char *const *names, int n, const char *s)
 {
-    for (int c = 0; c < NCATS; c++) {
-        const char *a = category_names[c], *b = s;
+    for (int i = 0; i < n; i++) {
+        const char *a = names[i], *b = s;
         while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b)) a++, b++;
-        if (!*a && !*b) return c;
+        if (!*a && !*b) return i;
     }
     return -1;
 }
@@ -326,7 +256,7 @@ int questions_parse(const char *text, size_t len)
         } while (!eol);
         if (!total) continue;
         char *l = nf > 1 ? trim(lv) : "";
-        int k = cat_index(trim(cat)), ok = nf >= 7 && k >= 0 && l[0] >= '1' && l[0] <= '0' + NLEVELS && !l[1];
+        int k = find_name(category_names, NCATS, trim(cat)), ok = nf >= 7 && k >= 0 && l[0] >= '1' && l[0] <= '0' + NLEVELS && !l[1];
         for (int i = 0; i < 5; i++) ok = ok && tlen[i];
         if (!ok) {
             if (!bad++) first_bad = row;
@@ -358,6 +288,68 @@ int questions_parse(const char *text, size_t len)
     return 0;
 }
 
+static const char *const group_names[GRP_COUNT] = { "doors", "floors", "ceilings", "walls", "characters", "furniture" };
+
+static int load_items(void)
+{
+    size_t len;
+    char *buf = plat_file_read("data/items.csv", &len);
+    if (!buf) { plat_log("data/items.csv missing, rebuild the asset pack"); return -1; }
+    const char *text = buf;
+    if (len >= 3 && !memcmp(text, "\xef\xbb\xbf", 3)) text += 3, len -= 3;
+    Csv c = { text, text + len, detect_delim(text, text + len) };
+    int cap = 1, eol, row = 1, bad = 0, first_bad = 0, n = 0;
+    for (size_t i = 0; i < len; i++) cap += text[i] == '\n' || text[i] == '\r';
+    Item *tmp = calloc((size_t)cap, sizeof *tmp);
+    uint8_t *grp = malloc((size_t)cap);
+    do csv_field(&c, NULL, 0, &eol); while (!eol);
+    while (tmp && grp && c.p < c.end) {
+        char f[11][32];
+        int nf = 0;
+        size_t total = 0;
+        row++;
+        do {
+            total += csv_field(&c, nf < 11 ? f[nf] : NULL, nf < 11 ? sizeof f[0] : 0, &eol);
+            nf++;
+        } while (!eol);
+        if (!total) continue;
+        int g = nf >= 11 ? find_name(group_names, GRP_COUNT, trim(f[0])) : -1;
+        const char *name = nf >= 11 ? trim(f[1]) : "";
+        if (g < 0 || !*name) {
+            if (!bad++) first_bad = row;
+            continue;
+        }
+        Item *it = &tmp[n];
+        int *v[6] = { &it->x, &it->y, &it->hl, &it->ht, &it->hr, &it->hb };
+        snprintf(it->name, sizeof it->name, "%s", name);
+        for (int k = 0; k < 6; k++) *v[k] = (int)strtol(f[2 + k], NULL, 10);
+        for (const char *z = f[8]; *z; z++)
+            if (*z >= '0' && *z <= '6') it->zones[*z - '0'] = 1;
+        it->click_id = (int)strtol(f[9], NULL, 10);
+        it->flags = (int)strtol(f[10], NULL, 10);
+        grp[n++] = (uint8_t)g;
+    }
+    plat_free(buf);
+    if (bad) plat_log("data/items.csv: skipped %d bad rows, the first is row %d", bad, first_bad);
+    gd.items = tmp && grp ? malloc((size_t)(n ? n : 1) * sizeof *gd.items) : NULL;
+    int next[GRP_COUNT], pos = 0, ok = gd.items != NULL;
+    for (int i = 0; ok && i < n; i++) gd.groups[grp[i]].count++;
+    for (int g = 0; g < GRP_COUNT; g++) {
+        gd.groups[g].first = next[g] = pos;
+        pos += gd.groups[g].count;
+        ok = ok && gd.groups[g].count > 0;
+    }
+    for (int i = 0; ok && i < n; i++) gd.items[next[grp[i]]++] = tmp[i];
+    gd.nitems = n;
+    free(tmp);
+    free(grp);
+    if (!ok || gd.groups[GRP_DOORS].count < 5 || gd.groups[GRP_FURN].count > 64) {
+        plat_log("data/items.csv: every group needs items, with 5 doors and at most 64 furniture");
+        return -1;
+    }
+    return 0;
+}
+
 static int load_questions(void)
 {
     size_t len;
@@ -370,7 +362,7 @@ int data_load(void)
 {
     memset(&gd, 0, sizeof gd);
     memset(&qb, 0, sizeof qb);
-    if (load_game() || load_ui() || load_questions()) return -1;
+    if (load_items() || load_ui() || load_questions()) return -1;
     load_speech();
     load_story();
     return 0;

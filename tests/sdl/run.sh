@@ -18,14 +18,14 @@ if [ -n "$STUB" ]; then
   rm -rf "$SH"
   OUT=$("$BIN" --headless --pack "$PACK" --shots "$SH" --seed 7 --shot-every 10 --script tests/sdl/smoke.script 2>&1)
   echo "$OUT"
-  echo "$OUT" | grep -q "data/game.bin found" || { echo "FAIL: game.bin"; exit 1; }
+  echo "$OUT" | grep -q "data/items.csv found" || { echo "FAIL: items.csv"; exit 1; }
   echo "$OUT" | grep -q "audio: .* peak [1-9]" || { echo "FAIL: silent audio"; exit 1; }
   for f in start moved clicked; do [ -s "$SH/$f.png" ] || { echo "FAIL: shot $f"; exit 1; }; done
   [ -s "$SH/frame_00010.png" ] || { echo "FAIL: shot-every"; exit 1; }
 fi
 if [ -z "$STUB" ]; then
   for m in color mono; do
-    [ -f "$B/pack/$m/data/game.bin" ] || { echo "skip real $m flow: no pack"; continue; }
+    [ -f "$B/pack/$m/data/items.csv" ] || { echo "skip real $m flow: no pack"; continue; }
     F=; [ $m = mono ] && F=--mono
     D=$B/sdl/flow-$m
     rm -rf "$D"

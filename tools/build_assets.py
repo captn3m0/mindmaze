@@ -143,7 +143,7 @@ def main():
     bag = MVFS_from(files["ENCYC96/MMBAG.M14"])
     pages = mmz_ocr.build(bag, a.verbose)
     exe = files["ENCARTA/ENC9632.EXE"]
-    write(out, "data/game.bin", game.build_game(exe, mono, scale))
+    write(out, "data/items.csv", game.build_items(exe, scale))
     for rel, data in game.build_texts(exe, pages).items():
         write(out, rel, data)
     mono = 2 if web else int(mono)

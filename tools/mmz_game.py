@@ -1,16 +1,15 @@
-"""Build data/game.bin, the text files and data/questions.csv from the CD files."""
+"""Build data/items.csv, the text files and data/questions.csv from the CD files."""
 import csv
 import io
 import struct
 from pe import PE
 import rsrc
 
-ITEMS, NITEMS = 0x51D600, 72
+ITEMS = 0x51D600
 UI_IDS = range(0x7149, 0x7180)
 CAT_IDS = (0x715A, 0x7157, 0x7158, 0x7159, 0x715B, 0x715C, 0x715D, 0x715E, 0x715F)
 MESSAGE_VAS = (0x51D2B8, 0x51EFA0, 0x51EF80)
 FIRST_SPEAKER, NSPEAKERS = 7, 23
-SCENE = (636, 301)
 
 
 def dec(b):
@@ -35,30 +34,27 @@ def _i32(p, va):
     return struct.unpack("<i", struct.pack("<I", p.u32(va)))[0]
 
 
-def build_game(exe_bytes, mono, scale):
+ITEM_HEADER = ("group", "name", "x", "y", "left", "top", "right", "bottom", "zones", "click", "flags")
+GROUPS = ("doors", "floors", "ceilings", "walls", "characters", "furniture")
+
+
+def build_items(exe_bytes, scale):
     p = PE.from_bytes(exe_bytes)
-    out = bytearray(b"MMZG")
-    out += struct.pack("<4H", 2, 1 if mono else 0, rnd(SCENE[0], scale), rnd(SCENE[1], scale))
-    out += struct.pack("<H", NITEMS)
-    for i in range(NITEMS):
-        a = ITEMS + 56 * i
-        name = _cstr(p, p.u32(a))
-        if name.upper().endswith(".DI$"):
-            name = name[:-4]
-        x, y = (_i32(p, a + 4 + 4 * k) for k in (0, 1))
-        hot = [rnd(_i32(p, a + 20 + 4 * k), scale) for k in range(4)]
-        zones = p.d[p.off(a + 40):p.off(a + 40) + 7]
-        ident = p.u32(a + 48)
-        nb = name.encode("utf-8")
-        out += struct.pack("<B", len(nb)) + nb
-        out += struct.pack("<6h", rnd(x, scale), rnd(y, scale), *hot)
-        out += struct.pack("<B7sHH", p.u32(a + 36) & 0xFF, bytes(zones), ident >> 16, ident & 0xFFFF)
-    gptr = _ptr_list(p, 0x51E5C0, 6)
-    gcnt = _ptr_list(p, 0x51E5D8, 6)
-    out += struct.pack("<H", len(gptr))
-    for g, c in zip(gptr, gcnt):
-        out += struct.pack("<HH", (g - ITEMS) // 56, c)
-    return bytes(out)
+    f = io.StringIO()
+    w = csv.writer(f, lineterminator="\r\n")
+    w.writerow(ITEM_HEADER)
+    groups = zip(GROUPS, _ptr_list(p, 0x51E5C0, 6), _ptr_list(p, 0x51E5D8, 6))
+    for group, first, count in groups:
+        for i in range((first - ITEMS) // 56, (first - ITEMS) // 56 + count):
+            a = ITEMS + 56 * i
+            name = _cstr(p, p.u32(a))
+            if name.upper().endswith(".DI$"):
+                name = name[:-4]
+            zones = p.d[p.off(a + 40):p.off(a + 40) + 7]
+            ident = p.u32(a + 48)
+            w.writerow([group, name] + [rnd(_i32(p, a + k), scale) for k in (4, 8, 20, 24, 28, 32)]
+                       + [" ".join(str(z) for z in range(7) if zones[z]), ident >> 16, ident & 0xFFFF])
+    return f.getvalue().encode("utf-8-sig")
 
 
 def _story_text(t):

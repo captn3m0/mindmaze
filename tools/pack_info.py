@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.10"
 # ///
-"""Dump a pack's data/game.bin and summarise its text files and data/questions.csv."""
+"""Summarise a pack's data files: items.csv, the text files and questions.csv."""
 import collections
 import csv
 import os
@@ -10,46 +10,19 @@ import struct
 import sys
 
 
-class R:
-    def __init__(self, d):
-        self.d, self.o = d, 0
-
-    def u(self, fmt):
-        v = struct.unpack_from("<" + fmt, self.d, self.o)
-        self.o += struct.calcsize("<" + fmt)
-        return v if len(v) > 1 else v[0]
-
-    def raw(self, n):
-        b = self.d[self.o:self.o + n]
-        self.o += n
-        return b
-
-
 def short(s, n=60):
     s = s.replace("\n", "\\n")
     return s if len(s) <= n else s[:n] + "..."
 
 
-def game(path):
-    r = R(open(path, "rb").read())
-    assert r.raw(4) == b"MMZG", "bad magic"
-    ver, mono, sw, sh = r.u("HHHH")
-    print(f"== game.bin version {ver} mono={mono} scene={sw}x{sh}")
-    n = r.u("H")
-    print(f"items: {n}")
-    for i in range(n):
-        nm = r.raw(r.u("B")).decode("utf-8")
-        x, y, hl, ht, hr, hb = r.u("6h")
-        masked, zones, cid, fl = r.u("B7sHH")
-        print(f"  {i:2d} {nm:9s} pos=({x},{y}) hot=({hl},{ht},{hr},{hb}) masked={masked} "
-              f"zones={list(zones)} click={cid} flags={fl:#x}")
-    ng = r.u("H")
-    names = "doors floors ceilings walls characters furniture".split()
-    print(f"groups: {ng}")
-    for i in range(ng):
-        f, c = r.u("HH")
-        print(f"  {names[i]}: first={f} count={c}")
-    print(f"(consumed {r.o} of {len(r.d)} bytes)")
+def items(path):
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.reader(f))
+    print(f"== items.csv columns: {', '.join(rows[0])}")
+    groups = collections.Counter(r[0] for r in rows[1:] if r)
+    print(f"items: {sum(groups.values())} in " + ", ".join(f"{g} {n}" for g, n in groups.items()))
+    for r in rows[1:]:
+        print("  " + " ".join(f"{v:>9s}" for v in r))
 
 
 def texts(root):
@@ -112,7 +85,7 @@ def listing(root):
 
 def main():
     root = sys.argv[1]
-    game(os.path.join(root, "data", "game.bin"))
+    items(os.path.join(root, "data", "items.csv"))
     texts(root)
     print()
     questions(os.path.join(root, "data", "questions.csv"))

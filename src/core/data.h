@@ -10,7 +10,6 @@ enum { NAWARDS = 6, NOPEN = 2, NEND = 6, FIRST_SPEAKER = 7, NSPEAKERS = 23, MAX_
 typedef struct {
     char name[16];
     int x, y, hl, ht, hr, hb;
-    int masked;
     uint8_t zones[7];
     int click_id, flags;
 } Item;
@@ -30,7 +29,6 @@ typedef struct {
 } Speaker;
 
 typedef struct {
-    int mono, scene_w, scene_h;
     int nitems;
     Item *items;
     Group groups[GRP_COUNT];

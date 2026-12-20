@@ -105,8 +105,14 @@ static void layout_init(void)
     L.sh = pi->height;
     L.mono = pi->mono;
     L.pad = L.sw >= 600 ? 8 : 4;
-    L.scene_w = gd.scene_w;
-    L.scene_h = gd.scene_h;
+    const Item *wall = data_item(GRP_WALLS, 0);
+    PlatImage *wi = wall ? image(wall->name) : NULL;
+    L.scene_w = L.scene_h = 0;
+    if (wi) plat_image_size(wi, &L.scene_w, &L.scene_h);
+    if (L.scene_w <= 0 || L.scene_h <= 0) {
+        L.scene_w = L.sw;
+        L.scene_h = L.sw * 301 / 636;
+    }
     L.scene_x = (L.sw - L.scene_w) / 2;
     L.scene_y = 0;
     L.hud_x = 0;

@@ -28,7 +28,7 @@ Addresses and record layouts are in `REVERSING.md`.
 ## Pack layout
 
 ```
-data/game.bin        room items and groups from the exe
+data/items.csv       room items from the exe
 data/ui.txt          UI strings and messages from the exe
 data/speech/NN.txt   what character NN says
 data/story.txt       story page text, OCR'd from the page images
@@ -66,26 +66,26 @@ The colour target keeps scale 1 for every class.
   Atkinson error diffusion over opaque pixels only. Write a 1-bit PNG
   with alpha (`pdc` turns it into a `.pdi`).
 
-## data/game.bin
+## data/items.csv
 
-Little-endian. Names are UTF-8 decoded from Windows-1252.
+Like questions.csv: UTF-8 with a BOM, CRLF, a header row. One row per
+item of the table at 0x51d600, positions scaled like the images:
 
 ```
-char  magic[4] = "MMZG"
-u16   version = 2
-u16   mono            1 for the mono target
-u16   scene_w, scene_h      636x301 after scaling
-u16   nitems = 72, then per item (0x51d600, 56-byte records):
-        u8   len, char name[len]   image name, e.g. "NDOOR"
-        i16  x, y       scaled position in the scene
-        i16  hl, ht, hr, hb   scaled hotspot, relative to x, y
-        u8   masked     the original's flag field
-        u8   zones[7]
-        u16  click_id   high half of the id field
-        u16  flags      low half of the id field
-u16   ngroups = 6, then { u16 first_item; u16 count }
-        order: doors, floors, ceilings, walls, characters, furniture
+group,name,x,y,left,top,right,bottom,zones,click,flags
+doors,NDOOR,273,72,18,16,92,131,1 6,0,0
 ```
+
+- `group`: doors (N, S, E, W, stairs), floors, ceilings, walls,
+  characters or furniture. Rows keep their order within a group.
+  FLATPIC and FLATPIC2, outside every group, are left out.
+- `name`: the image. `x`, `y`: position in the scene.
+- `left` to `bottom`: the hotspot relative to x, y; all 0 for none.
+- `zones`: the zones the item takes, 0 to 6, separated by spaces.
+- `click`: click id, high half of the id field. `flags`: low half.
+
+Every group needs a row, with 5 doors and at most 64 furniture. The
+scene is the size of the first wall image (636x301 before scaling).
 
 ## Text files
 
@@ -116,7 +116,7 @@ category,level,question,answer,wrong1,wrong2,wrong3
 History,1,"Queen of the United Kingdom ...",Victoria,Mary I,Elizabeth I,...
 ```
 
-- `category`: a category name from game.bin, case ignored.
+- `category`: one of the 9 names in `src/core/data.c`, case ignored.
 - `level`: 1 to 4, as shown in the game.
 - `answer` is always the correct choice; the game shuffles the four.
 - Text is code page 437 in the DB, cut at its first NUL and trimmed.

@@ -130,7 +130,7 @@ RED, GOLD, PARCHMENT and HILITE are the original game's own pens.
 ## Files and saves
 
 - `plat_file_read(path)` reads a whole read-only file from the asset
-  pack (`data/game.bin`), returns a buffer the core releases with
+  pack (`data/items.csv`), returns a buffer the core releases with
   `plat_free`, or NULL.
 - `plat_save_read` / `plat_save_write` keep small named blobs (the
   player roster) in per-user storage and must write atomically
