@@ -1,4 +1,5 @@
 #include <string.h>
+#include "data.h"
 #include "game.h"
 #include "pd_priv.h"
 
@@ -7,7 +8,7 @@ PlaydateAPI *pd;
 static int init_failed;
 static int quit_requested;
 static unsigned last_ms;
-static PDMenuItem *item_audio;
+static PDMenuItem *item_audio, *item_edition;
 
 static int use_lua;
 static char kb_text[256];
@@ -108,6 +109,12 @@ int plat_text_poll(char *buf, int cap)
     return done;
 }
 
+static void edition_cb(void *ud)
+{
+    (void)ud;
+    game_set_edition(pd->system->getMenuItemValue(item_edition));
+}
+
 static void restart_cb(void *ud)
 {
     (void)ud;
@@ -139,6 +146,7 @@ static void audio_cb(void *ud)
 static void sync_menu(void)
 {
     if (item_audio) pd->system->setMenuItemValue(item_audio, audio_value());
+    if (item_edition) pd->system->setMenuItemValue(item_edition, game_edition());
 }
 
 static void build_menu(void)
@@ -146,6 +154,13 @@ static void build_menu(void)
     static const char *audio_opts[] = { "All", "Music only", "Sound only" };
     item_audio = pd->system->addOptionsMenuItem("Audio", audio_opts, 3, audio_cb, NULL);
     pd->system->setMenuItemValue(item_audio, audio_value());
+    static const char *editions[MAX_EDITIONS + 1];
+    int n = game_editions();
+    for (int i = 0; i <= n; i++) editions[i] = game_edition_name(i);
+    if (n) {
+        item_edition = pd->system->addOptionsMenuItem("Edition", editions, n + 1, edition_cb, NULL);
+        pd->system->setMenuItemValue(item_edition, game_edition());
+    }
     pd->system->addMenuItem("Restart", restart_cb, NULL);
 }
 

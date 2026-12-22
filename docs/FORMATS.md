@@ -1,6 +1,6 @@
 # Asset pack formats
 
-`tools/build_assets.py` reads your Encarta 96 CD (ISO image or a
+`tools/build_assets.py` reads your Encarta disc (ISO image or a
 directory copy) and writes one asset pack per target. Nothing from the
 CD is stored in this repository. Two targets exist:
 
@@ -12,8 +12,20 @@ CD is stored in this repository. Two targets exist:
 
 ## Source files and checks
 
-Read from the CD, case-insensitively, and refuse to continue if a SHA-1
-differs (name the file and both hashes):
+Read from the disc, case-insensitively, and refuse to continue if a SHA-1
+differs (name the file and both hashes). The release is picked by which
+program and art archive are present; addresses and hashes are in
+`tools/releases.py`.
+
+| Release | Program files | Art and sound | Music |
+|---|---|---|---|
+| 96 | `ENCARTA/ENC9632.EXE` | `ENCYC96/MMBAG.M14` | `ENCYC96/MM/MIDI` |
+| 2002 | `ENC2002.EXE`, `ENCR2002.DLL` | `MINDMAZE.ITS` | in the archive |
+| 2004 | `ENCARTA.EXE`, `ENCARTAR.DLL` | `MINDMAZE.ITS` | in the archive |
+| 2005 | `ENCARTA.EXE`, `ENCARTAR.DLL` | `MINDMAZE.EIT` | in the archive |
+
+After 96 everything is under `EE/ENCARTA`, the question bank included.
+The hashes for 96:
 
 | CD path | SHA-1 |
 |---|---|
@@ -22,6 +34,9 @@ differs (name the file and both hashes):
 | `ENCYC96/MINDMAZE.IDX` | 81627eb187355d1ebb9bff56b75dab1e4872f3ba |
 | `ENCYC96/MMBAG.M14` | 9984404582ca7016df0c8e94c755442e01ba6c06 |
 | `ENCYC96/MM/MIDI/*.MID` | (not checked) |
+
+2002 and later archives hold INTRO, BGLOOP1-3 and QUESTION only, so the
+other tracks are left out of the pack.
 
 Addresses and record layouts are in `REVERSING.md`.
 
@@ -119,14 +134,29 @@ History,1,"Queen of the United Kingdom ...",Victoria,Mary I,Elizabeth I,...
 - `category`: one of the 9 names in `src/core/data.c`, case ignored.
 - `level`: 1 to 4, as shown in the game.
 - `answer` is always the correct choice; the game shuffles the four.
-- Text is code page 437 in the DB, cut at its first NUL and trimmed.
+- DB text is cut at its first NUL and trimmed (encodings in `REVERSING.md`).
 
 The loader skips the first row, blank rows and rows with an unknown
 category, a bad level or an empty field, and logs how many it skipped.
 It accepts LF, CRLF or CR line ends, `,`, `;` or tab as the delimiter
 (the one the header uses most) and quoted line breaks. Bytes that do
 not form valid UTF-8 are read as Windows-1252. A row's index is its question
-id; at most 10240 rows are read.
+id; at most 49152 rows are read.
+
+### Editions
+
+With `--banks DIR` the builder merges `DIR/<year>/MINDMAZE.DB` and
+`.IDX` (year as `94` or `2002`) with the disc's own bank. Identical rows
+are stored once and an eighth column, `editions`, lists the years that
+have the row, plus `*` on the newest wording of each clue and answer,
+which is what "All" plays.
+
+93 stores no wrong answers. Its rows leave `wrong1`-`wrong3` empty and
+add a `pool` column, `back:size`: the run of `size` rows starting `back`
+rows above, from whose answers three wrong ones are drawn each time the
+question is asked. "All" does not include 93.
+Without the column the game shows no edition choice. `make` passes
+`BANKS=orig/releases` when that folder exists.
 
 ## Audio
 
@@ -138,3 +168,11 @@ id; at most 10240 rows are read.
   trim or pad to the exact MIDI length so loops are seamless,
   normalise peaks to -1 dBFS. Colour: 44100 Hz stereo 16-bit PCM.
   Mono: IMA ADPCM, 22050 Hz mono.
+
+## 1993 theme
+
+`tools/mmz_theme93.py` reads the bitmaps of the 16-bit `GAMEUTIL.DLL` and writes
+`data/items93.csv` (same columns as `items.csv`), `img/93-*` and `mus/93-*`.
+The 465x185 rooms are scaled into the 636x301 scene with black bars. When the
+table is present, edition 1993 swaps to it and redecorates the maze. Which MIDI
+plays where is a guess, apart from GYPSY as the intro.

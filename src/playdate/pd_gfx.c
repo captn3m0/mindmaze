@@ -29,7 +29,7 @@ static FontSlot fonts[FONT_COUNT] = {
     [FONT_INITIAL] = { "fonts/Fraktur-Initial", 0, NULL, -1, "fonts/Roobert-24-Medium", FC_QUOTES | FC_ELLIPSIS },
 };
 
-static const PlatInfo info = { 400, 240, 1, 0, 1, 0 };
+static const PlatInfo info = { 400, 240, 1, 0, 1, 0, 1 };
 
 // Eight pattern rows then eight mask rows; a set bit is white
 static const LCDPattern pat25 = { 0x88, 0x22, 0x88, 0x22, 0x88, 0x22, 0x88, 0x22, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };

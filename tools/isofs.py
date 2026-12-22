@@ -1,4 +1,4 @@
-"""Minimal ISO 9660 reader with case-insensitive path lookup."""
+"""Minimal ISO 9660 and High Sierra reader with case-insensitive path lookup."""
 import struct
 
 SECTOR = 2048
@@ -9,15 +9,17 @@ class IsoFS:
         self.f = open(path, "rb")
         self.f.seek(16 * SECTOR)
         pvd = self.f.read(SECTOR)
-        if pvd[1:6] != b"CD001":
+        # High Sierra (Encarta 93 and 94) shifts the descriptor and the flags byte
+        hs = pvd[9:14] == b"CDROM"
+        if pvd[1:6] != b"CD001" and not hs:
             raise ValueError(f"{path}: not an ISO 9660 image")
-        self.root = self._record(pvd, 156)
+        self.flags = 24 if hs else 25
+        self.root = self._record(pvd, 180 if hs else 156)
         self.cache = {}
 
-    @staticmethod
-    def _record(buf, o):
+    def _record(self, buf, o):
         lba, size = struct.unpack_from("<I4xI", buf, o + 2)[0], struct.unpack_from("<I", buf, o + 10)[0]
-        return {"lba": lba, "size": size, "dir": bool(buf[o + 25] & 2)}
+        return {"lba": lba, "size": size, "dir": bool(buf[o + self.flags] & 2)}
 
     def _list(self, node):
         key = node["lba"]

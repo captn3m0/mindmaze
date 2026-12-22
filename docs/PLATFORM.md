@@ -17,7 +17,8 @@ buffers), nothing else.
 - `game_pause()` / `game_resume()` on focus loss, the Playdate system
   menu, and similar. `game_command()` for menu items: sound effects,
   music, back to title, show map. `game_option(cmd)` returns the current
-  on/off state for toggles.
+  on/off state for toggles. `game_editions()`, `game_edition_name()`,
+  `game_edition()` and `game_set_edition()` drive a native edition menu.
 - Target 30 frames a second. The core times everything from `dt_ms`.
 
 ## Input
@@ -39,7 +40,9 @@ buffers), nothing else.
 - `plat_info()` reports the screen size the core draws to, whether it is
   `mono` (only black, white and the grey dither colours exist), and
   whether a pointer, crank and `has_browser` exist (without a browser
-  the paintings are not clickable). Playdate: 400x240, mono, crank.
+  the paintings are not clickable), and `native_menu` (the backend
+  offers the edition choice itself, so the core draws no dropdown).
+  Playdate: 400x240, mono, crank.
   SDL: 640x480 logical, colour, pointer, scaled to the window with
   letterboxing (integer scale when it fits).
 - Coordinates are screen pixels, origin top left. The core never scales

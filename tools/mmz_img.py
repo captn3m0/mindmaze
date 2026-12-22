@@ -4,6 +4,8 @@ import struct
 import numpy as np
 from PIL import Image, ImageFilter
 import kwaj
+import rsrc
+from pe import PE
 
 PAGES = {"OPEN1", "OPEN2", "END1", "END2", "END3", "END4", "END5", "END6"}
 SCREENS = {"TITLESCR", "LOGONSCR"}
@@ -21,7 +23,7 @@ def scale_for(name, mono):
 
 
 def load(blob):
-    im = Image.open(io.BytesIO(kwaj.decompress(blob))).convert("RGB")
+    im = Image.open(io.BytesIO(kwaj.unpack(blob))).convert("RGB")
     a = np.asarray(im)
     mask = ~((a[..., 0] == 0) & (a[..., 1] == 255) & (a[..., 2] == 255))
     return a, mask
@@ -107,6 +109,23 @@ def bmp32(rgba):
     v4 += struct.pack("<IIII", 0xFF0000, 0xFF00, 0xFF, 0xFF000000)
     v4 += struct.pack("<I", 0x57696E20) + bytes(48)
     return hdr + v4 + px
+
+
+def app_icon(exe, png=False):
+    """The 16x16 image of the Encarta program's first icon group, as (ext, data)."""
+    res = rsrc.walk(PE.from_bytes(exe))
+    images = {n: blob for t, n, blob in res if t == 3}
+    group = next(blob for t, _, blob in res if t == 14)
+    entries = [struct.unpack_from("<BBBBHHIH", group, 6 + 14 * i) for i in range(struct.unpack_from("<H", group, 4)[0])]
+    best = max((e for e in entries if e[0] == 16), key=lambda e: e[5])
+    blob = images[best[7]]
+    ico = struct.pack("<3H4B2HII", 0, 1, 1, 16, 16, best[2], 0, 1, best[5], len(blob), 22) + blob
+    rgba = np.asarray(Image.open(io.BytesIO(ico)).convert("RGBA"))
+    if png:
+        buf = io.BytesIO()
+        Image.fromarray(rgba, "RGBA").save(buf, "PNG", optimize=True)
+        return "png", buf.getvalue()
+    return "bmp", bmp32(rgba)
 
 
 def convert(name, blob, mono, png=False):

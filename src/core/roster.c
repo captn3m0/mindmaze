@@ -20,7 +20,10 @@ void roster_load(void)
     int line_no = 0, sound = 1, music = 1;
     for (char *line = strtok(text, "\n"); line; line = strtok(NULL, "\n"), line_no++) {
         if (line_no == 0) {
-            if (sscanf(line, "MMZR 1 %d %d", &sound, &music) == 2) audio_set(sound, music);
+            char edition[8] = "";
+            if (sscanf(line, "MMZR 1 %d %d %7s", &sound, &music, edition) >= 2) audio_set(sound, music);
+            for (int i = 0; i < qb.nedition; i++)
+                if (!strcmp(edition, qb.edition_name[i])) edition_select(i);
             continue;
         }
         unsigned long score;
@@ -38,7 +41,7 @@ void roster_save(void)
 {
     char *text = malloc(64 + MAX_ROSTER * (NAME_MAX + 32));
     if (!text) return;
-    int n = sprintf(text, "MMZR 1 %d %d\n", audio_sound_on(), audio_music_on());
+    int n = sprintf(text, "MMZR 1 %d %d %s\n", audio_sound_on(), audio_music_on(), game_edition_name(qb.edition));
     for (int i = 0; i < nroster; i++)
         n += sprintf(text + n, "%lu,%d,%s\n", (unsigned long)roster[i].score, roster[i].award, roster[i].name);
     if (plat_save_write("players", text, (size_t)n) != 0) plat_log("could not save players");

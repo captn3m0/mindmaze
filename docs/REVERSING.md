@@ -30,8 +30,13 @@ tool reads it from your ISO at build time.
 ## Questions
 
 - DB record: u32 type, u32 clue length, clue, then 4 answers of
-  (u8 length, text, u32 article ref). The first answer is correct.
-  Text is code page 437 (0xF8 degree, 0xE3 pi, 0x9C pound).
+  (u8 length, text, article ref). The first answer is correct. The ref
+  is 4 bytes up to 98 and 6 from 2002; the parser picks the size that
+  makes the first record end where the next begins.
+- Text is code page 437 in 96, 2004 and 2005 (0xF8 degree, 0xE3 pi,
+  0x9C pound) and Windows-1252 in 97 to 2002. 2005 adds HTML entities,
+  some of them nonstandard (`&zbreve;` for z with caron). 97 and later
+  also mark up text with `<it>`, `<scp>`, `<sub>` and the like.
 - IDX: 36 u32 counts, bucket = category*4 + level, then per bucket the
   (u32 question id, u32 DB offset) pairs.
 - Categories (internal index): 0 Physical Science and Technology,
@@ -148,3 +153,44 @@ Up to 5 players per game; "Tourist" is never saved.
 ## Strings
 
 UI strings are RT_STRING resources 0x7149-0x717f in the exe.
+
+## Later releases
+
+- 2002, 2004 and 2005 keep the item table, speech tables and messages in
+  the program with the same record layout, at other addresses. The group
+  table follows the items at +0xF50 (96: +0xFC0). UI strings moved to
+  the resource DLL with the same IDs; a few unused ones are gone.
+- 2002 has one speech-table slot fewer, so its counts sit 0x5C after the
+  pointers instead of 0x60. Verses spell line breaks as a literal `\n`.
+- `MINDMAZE.ITS`/`.EIT` is an ITOL/ITLS archive that `7z` reads. Its
+  `baggage/` holds bitmaps and sounds identical to the decompressed 96
+  ones, and 5 MIDI files.
+- 97, 98 and 99 have `MINDMAZE.DB`/`.IDX` with an `MMBAG.M*` archive; only
+  their question banks are read so far.
+- 99 is a UDF disc with the same files, its archive being `MMBAG.M21`.
+- 93 wrong answers: `MINDMAZE.EXE` (VB2 p-code, segment 5 0x8ac8 and
+  0xecc4) draws random answers from the question's category, level and
+  subtopic, with replacement, until three differ from those shown. A
+  group under four counts as four, running into the next records.
+  Read with VBDIS3's `VBDIS2X.DAT` token table and the loader of
+  github.com/dfl/ghidra-vb3; its art is in `GAMEUTIL.DLL` bitmaps.
+- The single-disc 2000 and 2001 images tried carry no bank. The
+  multi-disc sets have it in `ENCYC/` on the first disc (2000 Deluxe,
+  2001 Reference Suite). 2000 is byte-identical to 98 and 99, and 2001
+  to 2002.
+
+## The 1993 game
+
+- A Visual Basic program, `ENCYC/MM/VBEXE/MINDMAZE.EXE`, with its bank
+  in `MINDMAZE.QST` and `.IND`. The 93 and 94 discs use High Sierra,
+  the format before ISO 9660.
+- QST record: u32 article ref, u8 category (1-9, in the order above),
+  u8 subtopic, u8 level (1-4), then (u8 length, text) for the answer
+  and for the clue. No wrong answers are stored.
+- IND: 9 u32 record counts per category, then 36 per category and
+  level. Its last u32s, one per record, are record offsets plus one.
+- 94 has `MINDMAZE.DB`/`.IDX` in the same folder: 36 u16 counts, then
+  (u16 id, u32 offset) pairs. A record is as in 96 but with a u16 type
+  and a u16 clue length.
+- `tools/mmz_1993.py` writes either bank as CSV (93 with the
+  wrong-answer columns empty). The game cannot be built from these discs.

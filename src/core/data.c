@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "data.h"
+#include "rng.h"
 #include "plat.h"
 
 GameData gd;
@@ -227,10 +228,51 @@ static int find_name(const char *const *names, int n, const char *s)
     return -1;
 }
 
+// bit MAX_EDITIONS is "All", bits below it index edition_name
+static uint16_t edition_mask(char *list)
+{
+    uint16_t mask = 0;
+    for (char *tok = strtok(list, " "); tok; tok = strtok(NULL, " ")) {
+        int k = 0;
+        if (!strcmp(tok, "*")) {
+            k = MAX_EDITIONS;
+        } else {
+            while (k < qb.nedition && strcmp(qb.edition_name[k], tok)) k++;
+            if (k == MAX_EDITIONS) continue;
+            if (k == qb.nedition) snprintf(qb.edition_name[qb.nedition++], sizeof qb.edition_name[0], "%s", tok);
+        }
+        mask |= (uint16_t)(1u << k);
+    }
+    return mask;
+}
+
+static void sort_editions(void)
+{
+    for (int i = 1; i < qb.nedition; i++) {
+        for (int j = i; j && strcmp(qb.edition_name[j - 1], qb.edition_name[j]) > 0; j--) {
+            char t[8];
+            memcpy(t, qb.edition_name[j], 8);
+            memcpy(qb.edition_name[j], qb.edition_name[j - 1], 8);
+            memcpy(qb.edition_name[j - 1], t, 8);
+            for (uint32_t q = 0; q < qb.n; q++) {
+                unsigned m = qb.editions[q], x = (m >> j ^ m >> (j - 1)) & 1;
+                qb.editions[q] = (uint16_t)(m ^ (x << j | x << (j - 1)));
+            }
+        }
+    }
+}
+
+void edition_select(int index)
+{
+    qb.edition = index >= 0 && index < qb.nedition ? index : qb.nedition;
+    qb.filter = (uint16_t)(1u << (qb.edition < qb.nedition ? qb.edition : MAX_EDITIONS));
+}
+
 int questions_parse(const char *text, size_t len)
 {
     free(qb.offset);
     free(qb.id_pool);
+    free(qb.editions);
     memset(&qb, 0, sizeof qb);
     if (len >= 3 && !memcmp(text, "\xef\xbb\xbf", 3)) text += 3, len -= 3;
     Csv c = { text, text + len, detect_delim(text, text + len) };
@@ -238,18 +280,20 @@ int questions_parse(const char *text, size_t len)
     qb.len = len;
     qb.delim = c.delim;
     qb.offset = malloc(MAX_QUESTIONS * sizeof *qb.offset);
+    qb.editions = malloc(MAX_QUESTIONS * sizeof *qb.editions);
     uint8_t *bucket = malloc(MAX_QUESTIONS);
-    if (!qb.offset || !bucket) { free(bucket); return -1; }
+    if (!qb.offset || !qb.editions || !bucket) { free(bucket); return -1; }
     int eol, row = 1, bad = 0, first_bad = 0;
     do csv_field(&c, NULL, 0, &eol); while (!eol);
     while (c.p < c.end) {
         const char *start = c.p;
-        char cat[64], lv[8];
+        char cat[64], lv[8], ed[96] = "", pool[16] = "";
         size_t tlen[5] = { 0 }, total = 0;
         int nf = 0;
         row++;
         do {
-            size_t n = csv_field(&c, nf == 0 ? cat : nf == 1 ? lv : NULL, nf == 0 ? sizeof cat : nf == 1 ? sizeof lv : 0, &eol);
+            size_t n = csv_field(&c, nf == 0 ? cat : nf == 1 ? lv : nf == 7 ? ed : nf == 8 ? pool : NULL,
+                                 nf == 0 ? sizeof cat : nf == 1 ? sizeof lv : nf == 7 ? sizeof ed : nf == 8 ? sizeof pool : 0, &eol);
             if (nf >= 2 && nf < 7) tlen[nf - 2] = n;
             total += n;
             nf++;
@@ -257,7 +301,7 @@ int questions_parse(const char *text, size_t len)
         if (!total) continue;
         char *l = nf > 1 ? trim(lv) : "";
         int k = find_name(category_names, NCATS, trim(cat)), ok = nf >= 7 && k >= 0 && l[0] >= '1' && l[0] <= '0' + NLEVELS && !l[1];
-        for (int i = 0; i < 5; i++) ok = ok && tlen[i];
+        for (int i = 0; i < 5; i++) ok = ok && (tlen[i] || (i >= 2 && *pool));
         if (!ok) {
             if (!bad++) first_bad = row;
             continue;
@@ -267,6 +311,8 @@ int questions_parse(const char *text, size_t len)
             break;
         }
         qb.offset[qb.n] = (uint32_t)(start - text);
+        uint16_t mask = edition_mask(ed);
+        qb.editions[qb.n] = mask ? mask : 0xffff;
         bucket[qb.n++] = (uint8_t)(k * NLEVELS + l[0] - '1');
     }
     if (bad) plat_log("data/questions.csv: skipped %d bad rows, the first is row %d", bad, first_bad);
@@ -285,16 +331,22 @@ int questions_parse(const char *text, size_t len)
     }
     for (uint32_t i = 0; i < qb.n; i++) qb.id_pool[next[bucket[i]]++] = (uint16_t)i;
     free(bucket);
+    sort_editions();
+    edition_select(qb.nedition);
     return 0;
 }
 
 static const char *const group_names[GRP_COUNT] = { "doors", "floors", "ceilings", "walls", "characters", "furniture" };
 
-static int load_items(void)
+static Item *spare_items;
+static Group spare_groups[GRP_COUNT];
+static void load_theme(void);
+
+static int load_items(const char *path)
 {
     size_t len;
-    char *buf = plat_file_read("data/items.csv", &len);
-    if (!buf) { plat_log("data/items.csv missing, rebuild the asset pack"); return -1; }
+    char *buf = plat_file_read(path, &len);
+    if (!buf) { plat_log("%s missing, rebuild the asset pack", path); return -1; }
     const char *text = buf;
     if (len >= 3 && !memcmp(text, "\xef\xbb\xbf", 3)) text += 3, len -= 3;
     Csv c = { text, text + len, detect_delim(text, text + len) };
@@ -330,7 +382,7 @@ static int load_items(void)
         grp[n++] = (uint8_t)g;
     }
     plat_free(buf);
-    if (bad) plat_log("data/items.csv: skipped %d bad rows, the first is row %d", bad, first_bad);
+    if (bad) plat_log("%s: skipped %d bad rows, the first is row %d", path, bad, first_bad);
     gd.items = tmp && grp ? malloc((size_t)(n ? n : 1) * sizeof *gd.items) : NULL;
     int next[GRP_COUNT], pos = 0, ok = gd.items != NULL;
     for (int i = 0; ok && i < n; i++) gd.groups[grp[i]].count++;
@@ -344,7 +396,7 @@ static int load_items(void)
     free(tmp);
     free(grp);
     if (!ok || gd.groups[GRP_DOORS].count < 5 || gd.groups[GRP_FURN].count > 64) {
-        plat_log("data/items.csv: every group needs items, with 5 doors and at most 64 furniture");
+        plat_log("%s: every group needs items, with 5 doors and at most 64 furniture", path);
         return -1;
     }
     return 0;
@@ -362,7 +414,8 @@ int data_load(void)
 {
     memset(&gd, 0, sizeof gd);
     memset(&qb, 0, sizeof qb);
-    if (load_items() || load_ui() || load_questions()) return -1;
+    if (load_items("data/items.csv") || load_ui() || load_questions()) return -1;
+    load_theme();
     load_speech();
     load_story();
     return 0;
@@ -376,12 +429,15 @@ void data_free(void)
         speech_buf[i] = NULL;
     }
     free(gd.items);
+    free(spare_items);
+    spare_items = NULL;
     free(gd.ui_ids);
     free((void *)gd.ui_text);
     free(ui_buf);
     free(story_buf);
     free(qb.offset);
     free(qb.id_pool);
+    free(qb.editions);
     plat_free(quest_buf);
     ui_buf = story_buf = NULL;
     quest_buf = NULL;
@@ -406,6 +462,43 @@ const char *data_story(const char *image)
     for (int i = 0; i < gd.nstory; i++)
         if (!strcmp(gd.story_image[i], image)) return gd.story_text[i];
     return NULL;
+}
+
+static void swap_items(void)
+{
+    Item *items = gd.items;
+    gd.items = spare_items;
+    spare_items = items;
+    for (int g = 0; g < GRP_COUNT; g++) {
+        Group t = gd.groups[g];
+        gd.groups[g] = spare_groups[g];
+        spare_groups[g] = t;
+    }
+}
+
+static void load_theme(void)
+{
+    size_t len;
+    char *probe = plat_file_read("data/items93.csv", &len);
+    if (!probe) return;
+    plat_free(probe);
+    int n = gd.nitems;
+    swap_items();
+    memset(gd.groups, 0, sizeof gd.groups);
+    if (load_items("data/items93.csv")) {
+        free(gd.items);
+        gd.items = NULL;
+    }
+    swap_items();
+    gd.nitems = n;
+}
+
+int data_theme(int on)
+{
+    if (!on == !gd.theme || (on && !spare_items)) return 0;
+    swap_items();
+    gd.theme = !!on;
+    return 1;
 }
 
 const Item *data_item(int group, int index)
@@ -475,6 +568,28 @@ static void to_utf8(char *dst, size_t cap, const char *src)
     dst[o] = 0;
 }
 
+// rows without wrong answers draw them like the 1993 game, from the answers of nearby rows
+static void draw_wrong(int id, Question *q, const char *pool)
+{
+    static char raw[sizeof q->answer[0]];
+    int back = atoi(pool), eol;
+    const char *colon = strchr(pool, ':');
+    int first = id - back, size = colon ? atoi(colon + 1) : 0;
+    if (first < 0) first = 0;
+    if ((uint32_t)(first + size) > qb.n) size = (int)qb.n - first;
+    for (int i = 1, tries = 0; i < 4 && size > 0 && tries < 400; tries++) {
+        int row = first + (tries < 300 ? (int)(rng() % size) : tries % size);
+        Csv c = { qb.text + qb.offset[row], qb.text + qb.len, qb.delim };
+        for (int f = 0; f < 3; f++) csv_field(&c, NULL, 0, &eol);
+        csv_field(&c, raw, sizeof raw, &eol);
+        to_utf8(q->answer[i], sizeof q->answer[0], raw);
+        int k = 0;
+        while (k < i && strcmp(q->answer[k], q->answer[i])) k++;
+        if (k == i) i++;
+        else q->answer[i][0] = 0;
+    }
+}
+
 int question_get(int id, Question *q)
 {
     static char raw[sizeof ((Question *)0)->clue];
@@ -487,6 +602,12 @@ int question_get(int id, Question *q)
         csv_field(&c, raw, sizeof raw, &eol);
         if (i == 0) to_utf8(q->clue, sizeof q->clue, raw);
         else to_utf8(q->answer[i - 1], sizeof q->answer[0], raw);
+    }
+    if (!q->answer[1][0]) {
+        char pool[16] = "";
+        csv_field(&c, NULL, 0, &eol);
+        if (!eol) csv_field(&c, pool, sizeof pool, &eol);
+        draw_wrong(id, q, pool);
     }
     q->id = id;
     return 0;

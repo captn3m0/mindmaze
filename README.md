@@ -11,9 +11,12 @@ only a few names and numbers in the code: categories, awards, sounds.
 
 ## What you need
 
-- Your Encarta 96 CD as an ISO image or a copied directory. The tool
-  checks the SHA-1 of `ENC9632.EXE`, `MINDMAZE.DB`, `MINDMAZE.IDX` and
-  `MMBAG.M14` and refuses other versions (see `docs/FORMATS.md`).
+- Your Encarta 96, 2002, 2004 or 2005 disc (the first disc of a set) as
+  an ISO image or a copied directory. The tool detects the release,
+  checks the SHA-1 of its MindMaze files and refuses other versions (see
+  `docs/FORMATS.md`). 2002 and later also need `7z`, have their own
+  question banks, and ship only 5 of the 14 music tracks: there are no
+  transitions, and the atrium and ending are silent.
 - `uv`, `ffmpeg`. For music, `fluidsynth` and a General MIDI soundfont,
   for example GeneralUser GS. Without a soundfont the game runs silent
   apart from sound effects.
@@ -55,6 +58,22 @@ font is shipped. The live build is at https://captnemo.in/mindmaze/play/.
 
 To put the game on a Playdate, open the bundle in the Simulator and use
 Device, Upload Game to Device, as the SDK documentation describes.
+
+## Editions
+
+Other releases' question banks can be added to a pack: put each one's
+`MINDMAZE.DB` and `.IDX` (1993: `.QST` and `.IND`) in
+`orig/releases/<year>/` and rebuild (or set
+`BANKS=`). The game then offers an Edition choice, a year or All: in the
+side panel on desktop and web, and in the system menu on the Playdate.
+It applies to all players and is saved.
+
+On desktop and web, question cards carry the Encarta icon from your disc;
+hover over it to see which editions have that question.
+
+With the 1993 files in `orig/releases/93/cd/`, choosing 1993 also switches the
+desktop and web builds to the 1993 rooms, characters, paintings and music.
+Playdate keeps the usual art.
 
 ## Playing
 
@@ -107,7 +126,7 @@ plan for eight seconds; you have five per floor.
 | `src/core/plat.h` | the platform interface (`docs/PLATFORM.md`) |
 | `src/sdl/` | SDL3 backend, with headless mode and scripted input |
 | `src/playdate/` | Playdate backend |
-| `tools/` | asset pack builder and inspectors (`docs/FORMATS.md`) |
+| `tools/` | asset pack builder, inspectors and old question bank reader (`docs/FORMATS.md`) |
 | `tests/` | core unit tests, backend smoke tests, stand-in core |
 | `third_party/playghost` | headless Playdate host for `make test-pd` (submodule) |
 

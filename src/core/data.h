@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 enum { GRP_DOORS, GRP_FLOORS, GRP_CEILINGS, GRP_WALLS, GRP_CHARS, GRP_FURN, GRP_COUNT };
-enum { NCATS = 9, NLEVELS = 4, NBUCKETS = NCATS * NLEVELS, MAX_QUESTIONS = 10240 };
+enum { NCATS = 9, NLEVELS = 4, NBUCKETS = NCATS * NLEVELS, MAX_QUESTIONS = 49152, MAX_EDITIONS = 15 };
 enum { NAWARDS = 6, NOPEN = 2, NEND = 6, FIRST_SPEAKER = 7, NSPEAKERS = 23, MAX_STORY = 16 };
 
 typedef struct {
@@ -29,7 +29,7 @@ typedef struct {
 } Speaker;
 
 typedef struct {
-    int nitems;
+    int nitems, theme;
     Item *items;
     Group groups[GRP_COUNT];
     Speaker speakers[NSPEAKERS];
@@ -49,6 +49,9 @@ typedef struct {
     const char *text;
     size_t len;
     char delim;
+    int nedition, edition;
+    char edition_name[MAX_EDITIONS][8];
+    uint16_t *editions, filter;
 } QuestionBank;
 
 typedef struct {
@@ -69,9 +72,11 @@ const char *data_ui(int res_id);
 const char *data_extra(uint32_t key, const char *fallback);
 const char *data_story(const char *image);
 const Item *data_item(int group, int index);
+int data_theme(int on);
 int questions_parse(const char *text, size_t len);
 int question_get(int id, Question *q);
 int bucket_id(int bucket, int i);
+void edition_select(int index);
 const Speaker *data_speaker(int id);
 
 #endif

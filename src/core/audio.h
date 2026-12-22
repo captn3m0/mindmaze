@@ -24,5 +24,6 @@ void audio_ambient(int on);
 void audio_set(int sound_on, int music_on);
 int audio_sound_on(void);
 int audio_music_on(void);
+void audio_theme(const char *prefix);
 
 #endif

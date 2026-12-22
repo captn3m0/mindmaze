@@ -28,7 +28,7 @@ int sdl_mono, sdl_lcd;
 static uint8_t fb[SDL_MONO_W * SDL_MONO_H];
 static uint32_t rgba[SDL_MONO_W * SDL_MONO_H];
 static int clip[4] = { 0, 0, SDL_MONO_W, SDL_MONO_H };
-static const PlatInfo info = { SDL_MONO_W, SDL_MONO_H, 1, 1, 0, 1 };
+static const PlatInfo info = { SDL_MONO_W, SDL_MONO_H, 1, 1, 0, 1, 0 };
 
 static MFont mf[FONT_COUNT] = {
     [FONT_SMALL] = { "Roobert-10-Bold", "Roobert", FC_LATIN1 | FC_QUOTES | FC_ELLIPSIS | FC_BUTTONS, -1 },

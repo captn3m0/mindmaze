@@ -72,11 +72,13 @@ static void decorate(Room *r, int is_start)
     if (r->doors & 1 << DIR_STAIRS) {
         r->wall = 0;
         r->floor = r->ceiling = r->character = NONE;
+        if (gd.theme) r->floor = r->ceiling = 0;
         return;
     }
     r->wall = rng() % gd.groups[GRP_WALLS].count;
     r->floor = rng() % gd.groups[GRP_FLOORS].count;
     r->ceiling = rng() % gd.groups[GRP_CEILINGS].count;
+    if (gd.theme) r->ceiling = r->wall;
     uint8_t occ[7] = { 0 };
     if (r->doors & 1 << DIR_N) occ[6] = 1;
     if (r->doors & 1 << DIR_E) occ[3] = 1;
@@ -93,7 +95,8 @@ static void decorate(Room *r, int is_start)
         }
         if (r->character == NONE) r->character = 3;
     }
-    const Item *ch = group_item(GRP_CHARS, r->character);
+    static const Item nobody;
+    const Item *ch = gd.theme && r->character == NONE ? &nobody : group_item(GRP_CHARS, r->character);
     if (ch->flags & 2) r->floor = NONE;
     if (!(ch->flags & 1)) memset(occ, 0, sizeof occ);
     occupy(ch, occ);
@@ -127,6 +130,17 @@ static void decorate(Room *r, int is_start)
                 else r->small |= (uint64_t)1 << f;
             }
         }
+    }
+}
+
+void maze_redecorate(Maze *m)
+{
+    for (int i = 0; i < MAZE_W * MAZE_H; i++) {
+        int x = i % MAZE_W, y = i / MAZE_W;
+        Room *r = &m->rooms[y][x];
+        if (!r->exists) continue;
+        r->small = r->front = 0;
+        decorate(r, x == m->sx && y == m->sy);
     }
 }
 

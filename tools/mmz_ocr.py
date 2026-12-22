@@ -49,7 +49,7 @@ def _bold_lines(tsv, grey):
 
 
 def ocr_page(blob):
-    im = Image.open(io.BytesIO(kwaj.decompress(blob))).convert("L")
+    im = Image.open(io.BytesIO(kwaj.unpack(blob))).convert("L")
     grey = np.asarray(im)
     im = im.resize((im.width * 4, im.height * 4), Image.LANCZOS)
     with tempfile.TemporaryDirectory() as td:

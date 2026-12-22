@@ -18,6 +18,7 @@ enum {
     W_AREA_NEXT = 221,
     W_MATCH = 222,
     W_BACK = 223,
+    W_EDITION = 224,
     W_ANSWER = 300,
     W_ROSTER = 400,
     W_TOURIST = 440,
@@ -29,6 +30,7 @@ enum {
     W_KEY = 600,
     W_TITLE = 700,
     W_STORY = 701,
+    W_EDITION_ITEM = 800,
     ATRIUM_ID = 0x1e,
     PAINTING_FIRST = 0x1f,
     FINAL_SPEAKER = 29
@@ -75,6 +77,9 @@ void view_hotspot_rect(const Item *it, int *x, int *y, int *w, int *h);
 void view_toast(const char *text, uint32_t ms);
 void view_update(uint32_t dt);
 int view_animating(void);
+int view_dropdown_open(void);
+void view_dropdown(const PlatInput *in, int interactive);
+void view_dropdown_close(void);
 
 void roster_load(void);
 void roster_save(void);

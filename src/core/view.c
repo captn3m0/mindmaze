@@ -210,6 +210,34 @@ static void match_light(Player *p)
     audio_sfx(SND_MATCH1);
 }
 
+static int dropdown, drop_x, drop_y, drop_w;
+
+int view_dropdown_open(void) { return dropdown; }
+void view_dropdown_close(void) { dropdown = 0; }
+
+void view_dropdown(const PlatInput *in, int interactive)
+{
+    int n = game_editions() + 1, rh = plat_font_height(FONT_BOLD) + 4;
+    int rows = (L.sh - 8) / rh, cols = (n + rows - 1) / rows;
+    rows = (n + cols - 1) / cols;
+    int w = cols * drop_w, h = rows * rh;
+    int x = drop_x + w > L.sw ? L.sw - w - 2 : drop_x;
+    int y = drop_y - h > 2 ? drop_y - h : 2;
+    ui_box(x - 2, y - 2, w + 4, h + 4);
+    int hit = -1;
+    for (int i = 0; i < n; i++) {
+        int bx = x + i / rows * drop_w, by = y + i % rows * rh;
+        if (ui_button(W_EDITION_ITEM + i, game_edition_name(i), bx, by, drop_w, rh, 1)) hit = i;
+        if (i == game_edition()) plat_frame_rect(bx, by, drop_w, rh, 2, COL_INK);
+    }
+    if (!interactive) return;
+    if (hit >= 0) game_set_edition(hit);
+    if (hit >= 0 || (in->pressed & BTN_B) || (in->clicked && ui_activated() < 0)) {
+        dropdown = 0;
+        ui_set_focus(W_EDITION);
+    }
+}
+
 static int panel_controls(Player *p, int x, int y, int w, int gap, int with_back)
 {
     char buf[32];
@@ -236,8 +264,20 @@ static int panel_controls(Player *p, int x, int y, int w, int gap, int with_back
     int left = 0;
     for (int i = 0; i < NMATCHES; i++) left += p->maze.matches[i];
     snprintf(buf, sizeof buf, "Match (%d)", left);
-    int mw = with_back ? (w - 4) / 2 : w;
+    int pick = game_editions() && !plat_info()->native_menu;
+    int mw = with_back || pick ? (w - 4) / (2 + (with_back && pick)) : w;
     if (ui_button(W_MATCH, buf, x, cy, mw, bh, left > 0 && !p->maze.lit)) match_light(p);
+    if (pick) {
+        int ex = x + mw + 4;
+        snprintf(buf, sizeof buf, "Edition: %s", game_edition_name(game_edition()));
+        if (ui_button(W_EDITION, buf, ex, cy, mw, bh, 1)) {
+            dropdown = 1;
+            drop_x = ex;
+            drop_y = cy;
+            drop_w = mw < 96 ? 96 : mw;
+            ui_set_focus(W_EDITION_ITEM + game_edition());
+        }
+    }
     if (with_back) ui_button(W_BACK, "Back", x + mw + 4, cy, w - mw - 4, bh, 1);
     return cy + bh - y;
 }

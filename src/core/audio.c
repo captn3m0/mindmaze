@@ -13,11 +13,14 @@ static int32_t ambient_ms, retry_ms;
 static char cur_name[16], bg_name[16];
 static Phase bg_phase;
 static uint32_t bg_pos;
+static const char *theme = "";
 
 static void play_at(const char *name, int loop, uint32_t ms)
 {
     snprintf(cur_name, sizeof cur_name, "%s", name);
-    if (music_on && !plat_music_play(name, loop, ms) && retry_ms <= 0) {
+    char themed[24];
+    snprintf(themed, sizeof themed, "%s%s", theme, name);
+    if (music_on && !(*theme && plat_music_play(themed, loop, ms)) && !plat_music_play(name, loop, ms) && retry_ms <= 0) {
         plat_log("music %s unavailable", name);
         retry_ms = 30000;
     }
@@ -109,12 +112,16 @@ void audio_update(uint32_t dt_ms)
     if (mode != MUSIC_CASTLE) return;
     if (phase == PH_INTRO || phase == PH_IDLE) {
         play_loop(rng() % 3 + 1);
+    } else if (phase == PH_LOOP && *theme) {
+        play_loop(rng() % 3 + 1);
     } else if (phase == PH_LOOP) {
         char name[8];
         do next_loop = rng() % 3 + 1; while (next_loop == loop_no);
         snprintf(name, sizeof name, "%d-%d", loop_no, next_loop);
         phase = PH_TRANS;
         play(name, 0);
+        // releases after 96 ship no transition tracks
+        if (retry_ms > 0) { retry_ms = 0; play_loop(next_loop); }
     } else if (phase == PH_TRANS) {
         play_loop(next_loop);
     }
@@ -147,6 +154,17 @@ void audio_set(int s, int m)
     } else if (mode == MUSIC_ENDING) {
         if (phase == PH_FINALET) play("FINALET", 1);
         else play("G-FINAL", 0);
+    }
+}
+
+void audio_theme(const char *prefix)
+{
+    theme = prefix;
+    if (mode != MUSIC_NONE && music_on && cur_name[0]) {
+        char name[16];
+        snprintf(name, sizeof name, "%s", cur_name);
+        plat_music_stop();
+        play_at(name, mode != MUSIC_CASTLE, 0);
     }
 }
 

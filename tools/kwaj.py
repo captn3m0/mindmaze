@@ -136,6 +136,11 @@ def _szdd_lzss(data):
     return bytes(out)
 
 
+def unpack(blob):
+    """Decompress a KWAJ stream; the .ITS discs store plain bitmaps."""
+    return decompress(blob) if blob[:8] == MAGIC else blob
+
+
 def decompress(blob):
     if blob[:8] != MAGIC:
         raise ValueError("not a KWAJ stream")

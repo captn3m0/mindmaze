@@ -3,11 +3,12 @@
 #include <stdint.h>
 #include "data.h"
 
-enum { AREA_ALL = -1, QUIZ_MAX_IDS = MAX_QUESTIONS, QUIZ_LIST = 640 };
+enum { AREA_ALL = -1, QUIZ_MAX_IDS = MAX_QUESTIONS, QUIZ_LIST = 2048 };
 
 typedef struct {
     uint8_t answered[QUIZ_MAX_IDS / 8];
     int cat, level;
+    uint16_t filter;
     uint16_t list[QUIZ_LIST];
     int nlist, pos;
 } Quiz;

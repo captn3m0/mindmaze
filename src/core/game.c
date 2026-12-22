@@ -41,7 +41,7 @@ static int text_native, text_open;
 static struct {
     char name[16];
     PlatImage *img;
-} cache[128];
+} cache[256];
 static int ncache;
 
 PlatImage *image(const char *name)
@@ -50,7 +50,7 @@ PlatImage *image(const char *name)
     for (int i = 0; i < ncache; i++)
         if (!strcmp(cache[i].name, name)) return cache[i].img;
     PlatImage *img = plat_image_load(name);
-    if (ncache < 128) {
+    if (ncache < 256) {
         snprintf(cache[ncache].name, sizeof cache[0].name, "%s", name);
         cache[ncache++].img = img;
     }
@@ -770,6 +770,18 @@ static void screen_room(const PlatInput *in, int interactive)
     Player *p = current();
     if (!p) { state = S_TITLE; return; }
     audio_atrium(p->award >= MASTER_AWARD);
+    if (view_dropdown_open()) {
+        ui_freeze(1);
+        if (L.panel_in_hud) {
+            view_room(p, 0);
+            view_panel(p, L.hud_x, L.hud_y, L.hud_w, L.hud_h, 0);
+        } else {
+            view_panel(p, 0, 0, L.sw, L.sh, 1);
+        }
+        ui_freeze(0);
+        view_dropdown(in, interactive);
+        return;
+    }
     if (panel_open && !L.panel_in_hud) {
         view_panel(p, 0, 0, L.sw, L.sh, 1);
         if (interactive && (ui_activated() == W_BACK || (in->pressed & BTN_B))) {
@@ -813,6 +825,25 @@ static void screen_room(const PlatInput *in, int interactive)
     } else if (click >= 7 && click < FIRST_SPEAKER + NSPEAKERS) {
         speak(click, A_NONE);
     }
+}
+
+static void source_tip(int id, int right, int top, int max_w)
+{
+    char text[160] = "Encarta";
+    size_t len = strlen(text);
+    for (int k = 0; k < qb.nedition; k++)
+        if (qb.editions[id] >> k & 1)
+            len += (size_t)snprintf(text + len, sizeof text - len, "%s %s", len > 7 ? "," : "", qb.edition_name[k]);
+    UiLine lines[4];
+    int fh = plat_font_height(FONT_SMALL), n = ui_wrap(FONT_SMALL, text, max_w - 12, lines, 4), w = 0;
+    for (int i = 0; i < n; i++) {
+        int lw = plat_text_width(FONT_SMALL, text + lines[i].start, lines[i].len);
+        if (lw > w) w = lw;
+    }
+    int x = right - w - 12;
+    ui_box(x, top, w + 12, n * fh + 8);
+    for (int i = 0; i < n; i++)
+        plat_draw_text(FONT_SMALL, text + lines[i].start, lines[i].len, x + 6, top + 4 + i * fh, COL_INK);
 }
 
 static void screen_question(const PlatInput *in, uint32_t dt, int interactive)
@@ -859,7 +890,11 @@ static void screen_question(const PlatInput *in, uint32_t dt, int interactive)
     plat_fill_rect(tx + tw - timer_w, ty, timer_w, timer_h, qs.timer <= 10 ? COL_RED : COL_INK);
     ui_text_centered(FONT_TITLE, buf, tx + tw - timer_w / 2, ty + 1, COL_WHITE);
     snprintf(buf, sizeof buf, "%s %d", data_ui(0x7165), p->level + 1);
-    plat_draw_text(FONT_SMALL, buf, -1, tx + tw - timer_w - lw - 6, ty, COL_INK);
+    int level_x = tx + tw - timer_w - lw - 6;
+    plat_draw_text(FONT_SMALL, buf, -1, level_x, ty, COL_INK);
+    PlatImage *logo = L.mono || !qb.nedition ? NULL : image("ENCARTA");
+    int logo_x = level_x - 22, logo_y = ty;
+    if (logo) plat_draw_image(logo, logo_x, logo_y);
     ty += plat_font_height(FONT_SMALL) + 2;
     int clue_w = tw - timer_w - 4;
     ty += ui_text_block(FONT_BODY, qs.q.clue, tx, ty, ty < y + pad + timer_h ? clue_w : tw, COL_INK, 0);
@@ -884,6 +919,8 @@ static void screen_question(const PlatInput *in, uint32_t dt, int interactive)
         if (hit) answer(p, s);
         ty += rh + 2;
     }
+    if (logo && in->pointer_valid && in->px >= logo_x && in->py >= logo_y && in->px < logo_x + 16 && in->py < logo_y + 16)
+        source_tip(qs.q.id, logo_x + 16, logo_y + 20, tw);
     if (steps) {
         int f = ui_focus() - W_ANSWER, dir = steps > 0 ? 1 : 3, count = steps > 0 ? steps : -steps;
         if (f < 0 || f > 3) f = 0;
@@ -992,6 +1029,14 @@ static int needs_redraw(const PlatInput *in, uint32_t dt)
     return 0;
 }
 
+static void sync_theme(void)
+{
+    int on = qb.edition >= 0 && !strcmp(qb.edition_name[qb.edition], "1993");
+    if (!data_theme(on)) return;
+    for (int i = 0; i < nparty; i++) maze_redecorate(&party[i].maze);
+    audio_theme(on ? "93-" : "");
+}
+
 int game_frame(const PlatInput *in, uint32_t dt)
 {
     if (dt > 100) dt = 100;
@@ -999,6 +1044,7 @@ int game_frame(const PlatInput *in, uint32_t dt)
         screen_error();
         return 1;
     }
+    sync_theme();
     audio_update(dt);
     view_update(dt);
     if (!needs_redraw(in, dt)) return 0;
@@ -1034,6 +1080,7 @@ void game_command(GameCommand cmd)
         msg.active = 0;
         panel_open = 0;
         nparty = 0;
+        view_dropdown_close();
         audio_ambient(0);
         state = S_TITLE;
         break;
@@ -1043,6 +1090,21 @@ void game_command(GameCommand cmd)
     default:
         break;
     }
+}
+
+int game_editions(void) { return qb.nedition; }
+
+const char *game_edition_name(int index)
+{
+    return index >= 0 && index < qb.nedition ? qb.edition_name[index] : "All";
+}
+
+int game_edition(void) { return qb.edition; }
+
+void game_set_edition(int index)
+{
+    edition_select(index);
+    roster_save();
 }
 
 int game_option(GameCommand cmd)

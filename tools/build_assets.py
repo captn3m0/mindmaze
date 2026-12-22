@@ -3,7 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["pillow", "numpy"]
 # ///
-"""Convert the user's Encarta 96 CD into a MindMaze asset pack (see docs/FORMATS.md)."""
+"""Convert the user's Encarta CD or DVD (96, 2002, 2004, 2005) into a MindMaze asset pack (see docs/FORMATS.md)."""
 import argparse
 import hashlib
 import multiprocessing
@@ -15,20 +15,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import isofs  # noqa: E402
 import kwaj  # noqa: E402,F401
 import mmz_audio as au  # noqa: E402
+import mmz_banks  # noqa: E402
 import mmz_game as game  # noqa: E402
 import mmz_img as img  # noqa: E402
 import mmz_fonts  # noqa: E402
 import mmz_launcher  # noqa: E402
 import mmz_ocr  # noqa: E402
-from mvfs import MVFS  # noqa: E402
-
-SOURCES = {
-    "ENCARTA/ENC9632.EXE": "5e99d968914582bb5a15948ab3ff7e216ae3dcec",
-    "ENCYC96/MINDMAZE.DB": "1975ad809342b5a3fe3e03df7012997103f1c464",
-    "ENCYC96/MINDMAZE.IDX": "81627eb187355d1ebb9bff56b75dab1e4872f3ba",
-    "ENCYC96/MMBAG.M14": "9984404582ca7016df0c8e94c755442e01ba6c06",
-}
-
+import mmz_theme93  # noqa: E402
+from releases import RELEASES, open_bag  # noqa: E402
 
 class DirSource:
     def __init__(self, root):
@@ -53,12 +47,8 @@ class DirSource:
             raise FileNotFoundError(rel)
         return open(p, "rb").read()
 
-    def midi(self, name):
-        for d in ("ENCYC96/MM/MIDI", "MIDI", "ENCYC96/MIDI"):
-            p = self._find(f"{d}/{name}.MID")
-            if p:
-                return open(p, "rb").read()
-        return None
+    def exists(self, rel):
+        return self._find(rel) is not None
 
 
 class IsoSource:
@@ -68,9 +58,8 @@ class IsoSource:
     def read(self, rel):
         return self.fs.read(rel)
 
-    def midi(self, name):
-        p = f"ENCYC96/MM/MIDI/{name}.MID"
-        return self.fs.read(p) if self.fs.exists(p) else None
+    def exists(self, rel):
+        return self.fs.exists(rel)
 
 
 def die(msg):
@@ -109,6 +98,7 @@ def main():
     src.add_argument("--iso")
     src.add_argument("--cd")
     ap.add_argument("--soundfont")
+    ap.add_argument("--banks", help="folder of <year>/MINDMAZE.DB and .IDX from other editions")
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     a = ap.parse_args()
@@ -128,8 +118,11 @@ def main():
     except ValueError as e:
         die(str(e))
 
+    release = next((r for r in RELEASES if cd.exists(r.exe) and cd.exists(r.bag)), None)
+    if release is None:
+        die("no supported MindMaze release on this disc (see docs/FORMATS.md)")
     files = {}
-    for rel, want in SOURCES.items():
+    for rel, want in release.sources.items():
         try:
             files[rel] = cd.read(rel)
         except FileNotFoundError:
@@ -137,29 +130,47 @@ def main():
         got = hashlib.sha1(files[rel]).hexdigest()
         if got != want:
             die(f"{rel}: SHA-1 mismatch, expected {want} got {got}")
+    print(f"found Encarta {release.name}", file=sys.stderr)
 
     out = a.out
     scale = img.scale_for("", mono)
-    bag = MVFS_from(files["ENCYC96/MMBAG.M14"])
+    if release.midi_in_bag:
+        au.need("7z")
+    bag = open_bag(release, files[release.bag])
     pages = mmz_ocr.build(bag, a.verbose)
-    exe = files["ENCARTA/ENC9632.EXE"]
-    write(out, "data/items.csv", game.build_items(exe, scale))
-    for rel, data in game.build_texts(exe, pages).items():
+    exe = files[release.exe]
+    write(out, "data/items.csv", game.build_items(exe, scale, release))
+    for rel, data in game.build_texts(exe, release, files.get(release.strings), pages).items():
         write(out, rel, data)
     mono = 2 if web else int(mono)
-    cats = game.category_names(exe)
-    write(out, "data/questions.csv",
-          game.build_questions(files["ENCYC96/MINDMAZE.DB"], files["ENCYC96/MINDMAZE.IDX"], cats))
+    rows = game.read_questions(files[release.db], files[release.idx])
+    csv_bytes = mmz_banks.build(a.banks, mmz_banks.year(release.name), rows) if a.banks else game.write_csv(rows)
+    write(out, "data/questions.csv", csv_bytes)
+    if a.target != "mono":
+        ext, data = img.app_icon(exe, web)
+        write(out, f"img/ENCARTA.{ext}", data)
+    theme = mmz_theme93.build(a.banks, web) if a.banks and a.target != "mono" else {}
+    for rel, data in theme.items():
+        write(out, rel, data)
 
     names = [n for n in bag.files if not n.startswith("|")]
     imgs = [(n[:-4], bag.read(n), mono) for n in names if n.upper().endswith(".DI$")]
     snds = [(n[:-4], bag.read(n), mono) for n in names if n.upper().endswith(".WAV")]
     mids = []
     for n in au.MUSIC:
-        m = cd.midi(n)
+        if release.midi_in_bag:
+            m = bag.files.get(f"{n}.MID")
+        else:
+            path = f"ENCYC96/MM/MIDI/{n}.MID"
+            m = cd.read(path) if cd.exists(path) else None
         if m is None:
-            die(f"missing MIDI {n}.MID on the CD")
+            if not release.midi_in_bag:
+                die(f"missing MIDI {n}.MID on the CD")
+            print(f"note: Encarta {release.name} has no {n}.MID, left out", file=sys.stderr)
+            continue
         mids.append((n, au.filter_midi(m)))
+    if theme:
+        mids += [(n, au.filter_midi(m)) for n, m in mmz_theme93.midis(a.banks)]
     if a.target == "mono":
         for rel, data in mmz_launcher.build(bag.read("TITLESCR.DI$"), bag.read("NDOOR.DI$")).items():
             write(out, rel, data)
@@ -196,14 +207,6 @@ def main():
 def _ctx():
     ms = multiprocessing.get_all_start_methods()
     return multiprocessing.get_context("fork" if "fork" in ms else None)
-
-
-def MVFS_from(data):
-    import tempfile
-    with tempfile.NamedTemporaryFile() as f:
-        f.write(data)
-        f.flush()
-        return MVFS(f.name)
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ typedef struct {
 } Maze;
 
 void maze_generate(Maze *m);
+void maze_redecorate(Maze *m);
 Room *maze_here(Maze *m);
 Room *maze_at(Maze *m, int x, int y);
 int maze_has_door(const Room *r, int dir);
