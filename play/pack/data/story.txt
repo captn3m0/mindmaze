@@ -1,0 +1,49 @@
+[OPEN1]
+*You are flipping through Encarta late one night when you discover a strange and mysterious article. It has no heading, and the text is fragmented. You also notice that it is printed in Old English letters, with an illuminated letter at the start. You begin to read:*
+
+“The reign of King Miser the First was a short one, and as it produced no major political change, it is usually ignored. Only one item makes it worthy of mention. Several independent sources have been discovered that describe a magical curse that was laid upon Miser the Firsts castle (thought to have been named MindMaze). All accounts refer to the curse as having been very powerful. It seems to have caused a tear in the time-space continuum, scattering fragments of the past and future throughout the castle and paralyzing normal activity. There is some dissent among sources as to...”
+
+*The text breaks here, garbled by gaps and random characters.*
+
+*It picks up again further down:*
+
+“...could be broken simply by stating aloud the appropriate location in time and space for that particular fragment of the curse. (Some accounts even have the inhabitants of the castle hearing descriptions of the misplaced fragments echoing through their heads.) The castle locals were unable to solve many of these riddles, because the topics were based upon events in their future. The curse is said...”
+
+[OPEN2]
+*Here there is another break in the text. It picks up again shortly, but you notice that it is slowly growing faint, as if a mist were growing between you and the screen.*
+
+“...use the power of the curse to her advantage, reaching forward in time to summon a scholar ..."
+
+*At this point the mist has entirely obscured the screen. You look around the room and see that it is filled with a dense haze. You stand, take a step, and trip over something by your foot. You wonder how a damp rock came to be lying on the floor of your home even as your head makes impact with it. You shut your eyes in pain, and darkness envelops you.*
+
+*As you recover, you feel a slight breeze. You open your eyes to look for the open window, and see ahead of you a large castle with a huge gate, gaping wide open. Seeing no alternative, you stuff your mouse and its dangling cord into your pocket, and make your way inside.*
+
+[END1]
+You enter a throne room filled with people. The king and queen are in their thrones. The other castle denizens stand in groups of three and four, talking, drinking and laughing. When the king notices you, he clears his throat, silencing the room. "Your attention, good friends! Our rescuer is here! Strange one from another time, we must thank you for breaking the curse and saving our castle. We know that you are anxious to return home, and the sorceress is prepared to perform the necessary magic, but we hope that you will honor us by first attending a banquet to be held in your honor this evening. Rather soon, actually: many of us are very hungry!"
+
+The king continues. This banquet is to be followed by the ceremony decreeing your knighthood. "I realize that this is out of the ordinary, but these are extraordinary circumstances. You are a champion of the realm, and must be recognized as one! The kingdom is in your debt!" You are led to the banquet room by a cheering crowd.
+
+[END2]
+You enter a throne room filled with people. The king and queen are in their thrones. The other castle denizens stand in groups of three and four, talking, drinking and laughing. When the king notices you, he clears his throat, silencing the room. "Your attention, good friends! Our rescuer is here! Strange one from another time, we must thank you for breaking the curse and saving our castle. We know that you are anxious to return home, and the sorceress is prepared to perform the necessary magic, but we hope that you will honor us by first attending a banquet to be held in your honor this evening. Rather soon, actually: many of us are very hungry!"
+
+As the crowd gets back to its celebrating, the sorceress approaches you. “The catering at these banquets leaves a lot to be desired. If you'd like me to send you home now, I can. You wouldn't be missing much... On the other hand, it isn't often that I encounter someone of your courage and intelligence. If you would be at all interested in remaining here my student, I would teach you all I know of the magical arts... I will let you return to your world now, to consider my offer. But one evening soon, while you are at home pursuing knowledge, you will again hear my summons.”
+
+[END3]
+You enter a throne room filled with people. The king and queen are in their thrones. The other castle denizens stand in groups of three and four, talking, drinking and laughing. When the king notices you, he clears his throat, silencing the room. "Your attention, good friends! Our rescuer is here! Strange one from another time, we must thank you for breaking the curse and saving our castle. We know that you are anxious to return home, and the sorceress is prepared to perform the necessary magic, but we hope that you will honor us by first attending a banquet to be held in your honor this evening. Rather soon, actually: many of us are very hungry!"
+
+The noise in the room quickly picks up again. Out of the crowd, the Asian traveler makes her way toward you. "I want to thank you personally for rescuing me from that awful curse. Please accept this packet of rare spices with my compliments.” She smiles and bows. You are a fine ambassador for your land, he says, and respectfully leaves to join the others.
+
+[END4]
+You enter a throne room filled with people. The king and queen are in their thrones. The other castle denizens stand in groups of three and four, talking, drinking and laughing. When the king notices you, he clears his throat, silencing the room. "Your attention, good friends! Our rescuer is here! Strange one from another time, we must thank you for breaking the curse and saving our castle. We know that you are anxious to return home, and the sorceress is prepared to perform the necessary magic, but we hope that you will honor us by first attending a banquet to be held in your honor this evening. Rather soon, actually: many of us are very hungry!"
+
+After the king finishes speaking, the traveler from the Middle East approaches you, a friendly smile on his face. "My good friend, he says, grabbing you by the shoulders. It is a fine thing you have done here today. Were I at my home, I could thank you with all my wealth and hospitality. Here, I have nothing. I hope you can be satisfied with my sincere thanks and best wishes. I know that someone of your stature has a future filled with adventure and excitement ahead of you! Now excuse me, but I must go and see if these ignorant knaves can cook!" He claps you hard on the shoulder and heads off to the dining chamber.
+
+[END5]
+You enter a throne room filled with people. The king and queen are in their thrones. The other castle denzens stand in groups of three and four, talking, drinking and laughing. When the king notices you, he clears his throat, silencing the room. "Your attention, good friends! Our rescuer is here! Strange one from another time, we must thank you for breaking the curse and saving our castle. We know that you are anxious to return home, and the sorceress is prepared to perform the necessary magic, but we hope that you will honor us by first attending a banquet to b held in your honor this evening. Rather soon, actually: many of us are very hungry!"
+
+You enjoy the fine banquet that follows and are prepared to be sent back home by the sorceress. However, on the way to her chambers, the court alchemist stops you in the hall. "I'm so glad I found you, he says. The king did not reward you sufficiently, in my opinion, and I intend to make up for his oversight. I have nearly perfected the formula for changing lead into gold, and when Lam finished, I will give you bags of it to take home with you! Just stay around for a few more days... A week at the most... No more than a month, definitely... A year at the absolute most, and I'm certain I'll have it..." He wanders off, lost in thought, and you hurry to the sorceress to be sent home at last.
+
+[END6]
+You enter a throne room filled with people. The king and queen are in their thrones. The other castle denizens stand in groups of three and four, talking, drinking and laughing. When the king notices you, he clears his throat, silencing the room. "Your attention, good friends! Our rescuer is here! Strange one from another time, we must thank you for breaking the curse and saving our castle. We know that you are anxious to return home, and the sorceress is prepared to perform the necessary magic, but we hope that you will honor us by first attending a banquet to be held in your honor this evening. Rather soon, actually: many of us are very hungry!"
+
+After a round of cheers, the king continues. "But a banquet is not enough to show our appreciation. As you may know, the queen and I have no children, and thus there is no heir to the throne. If you wish to remain here in our time, I will take you as my own, and after I am gone, you and your descendants shall rule after me! A fitting reward for your heroics, and it won't cost me a dime. It is your choice.” He leaves you to ponder this a, in a thunder of applause and cheering, you are led to the banquet hall.

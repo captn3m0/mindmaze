@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MindMaze for Playdate and the web</title>
+<meta name="description" content="The trivia castle from Microsoft Encarta 96, playable in your browser and on Playdate.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@sveti/blades@3/css/blades.min.css">
+<style>
+[data-track] { display: flex; gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
+[data-track]::-webkit-scrollbar { display: none; }
+[data-track] > figure { flex: 0 0 100%; margin: 0; scroll-snap-align: center; text-align: center; }
+[data-track] img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #111; border-radius: .5rem; }
+[data-track] img[src*="playdate"] { image-rendering: pixelated; }
+[data-carousel] > nav { display: flex; justify-content: center; align-items: center; gap: 1rem; }
+[data-carousel] > nav button { margin: 0; }
+</style>
+</head>
+<body class="container">
+<header>
+  <hgroup>
+    <h1>MindMaze</h1>
+    <p>The trivia game from Microsoft Encarta 1996, ported to Web/Playdate/Linux</p>
+  </hgroup>
+  <p>
+    <a href="play/" role="button">Play on Web</a>
+    <a href="https://github.com/captn3m0/mindmaze/releases/latest/download/MindMaze.pdx.zip"><img src="playdate-badge.png" alt="Download for Playdate" width="164" height="49" style="vertical-align:middle"></a>
+  </p>
+</header>
+
+<main>
+  <section data-carousel aria-roledescription="carousel" aria-label="Screenshots">
+    <div data-track tabindex="0">
+      <figure><img src="screenshots/desktop-title.jpg" alt="Title screen with the castle and the MindMaze banner"><figcaption>The title screen</figcaption></figure>
+      <figure><img src="screenshots/desktop-scroll.jpg" alt="Opening scroll in blackletter with an illuminated initial"><figcaption>The opening scroll, in Old English letters</figcaption></figure>
+      <figure><img src="screenshots/desktop-room.jpg" alt="A castle room with a sorceress at her cauldron and the map panel"><figcaption>Every floor is a new castle of rooms</figcaption></figure>
+      <figure><img src="screenshots/desktop-question.jpg" alt="A History question with four answers and a countdown"><figcaption>Each door asks a question; answer before the timer runs out</figcaption></figure>
+      <figure><img src="screenshots/desktop-correct.jpg" alt="Correct answer message with points added"><figcaption>Faster answers score more</figcaption></figure>
+      <figure><img src="screenshots/desktop-map.jpg" alt="The floor plan lit by a match"><figcaption>Strike a match to see the whole floor</figcaption></figure>
+      <figure><img src="screenshots/desktop-scholar.jpg" alt="Player panel showing the Scholar trophy"><figcaption>Awards from Pupil to Master Scholar</figcaption></figure>
+      <figure><img src="screenshots/desktop-atrium.jpg" alt="The atrium, where the curse is broken"><figcaption>Break the curse at 20,000 points</figcaption></figure>
+      <figure><img src="screenshots/desktop-ending.jpg" alt="An ending scroll in the throne room"><figcaption>One of six endings</figcaption></figure>
+      <figure><img src="screenshots/playdate-title.png" alt="Playdate title screen in one bit"><figcaption>Playdate: the title screen</figcaption></figure>
+      <figure><img src="screenshots/playdate-roster.png" alt="Playdate player list with two players ticked"><figcaption>Playdate: up to five players take turns</figcaption></figure>
+      <figure><img src="screenshots/playdate-scroll.png" alt="Playdate opening scroll with a drop cap"><figcaption>Playdate: crank through the scroll</figcaption></figure>
+      <figure><img src="screenshots/playdate-room.png" alt="Playdate castle room, dithered"><figcaption>Playdate: the original art, dithered for the 1-bit screen</figcaption></figure>
+      <figure><img src="screenshots/playdate-question.png" alt="Playdate question screen"><figcaption>Playdate: pick an answer with the d-pad or the crank</figcaption></figure>
+      <figure><img src="screenshots/playdate-map.png" alt="Playdate map and options panel"><figcaption>Playdate: map, level, area and matches</figcaption></figure>
+      <figure><img src="screenshots/playdate-ending.png" alt="Playdate ending scroll"><figcaption>Playdate: the ending</figcaption></figure>
+    </div>
+    <nav>
+      <button data-prev aria-label="Previous screenshot">‹</button>
+      <span data-count aria-live="polite">1 / 16</span>
+      <button data-next aria-label="Next screenshot">›</button>
+    </nav>
+  </section>
+
+  <section>
+    <h2>About</h2>
+    <p>MindMaze was the game hidden inside Microsoft Encarta in the mid-1990s. I loved playing
+    it as a kid and vibe-ported it from the 1996 Encarta ISO to the web/Playdate and Linux.</p>
+    <p>Most of the gameplay is ported across. Individual graphics assets are re-used, but the layout
+    has been redone.</p>
+  </section>
+
+</main>
+
+<footer>
+  <small>MindMaze and Encarta are Microsoft's IP. This is an unofficial fan port. Blackletter type: UnifrakturMaguntia, SIL Open Font License. <a href="https://github.com/captn3m0/mindmaze">Source Code</a>.</small>
+</footer>
+
+<script>
+(function () {
+  var root = document.querySelector('[data-carousel]');
+  var track = root.querySelector('[data-track]');
+  var slides = track.children;
+  var count = root.querySelector('[data-count]');
+  function index() { return Math.round(track.scrollLeft / track.clientWidth); }
+  function go(i) { track.scrollTo({ left: ((i + slides.length) % slides.length) * track.clientWidth }); }
+  root.querySelector('[data-prev]').onclick = function () { go(index() - 1); };
+  root.querySelector('[data-next]').onclick = function () { go(index() + 1); };
+  track.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(index() - 1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(index() + 1); }
+  });
+  track.addEventListener('scroll', function () { count.textContent = (index() + 1) + ' / ' + slides.length; });
+})();
+</script>
+</body>
+</html>
