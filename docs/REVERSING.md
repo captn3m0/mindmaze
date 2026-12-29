@@ -31,8 +31,7 @@ tool reads it from your ISO at build time.
 
 - DB record: u32 type, u32 clue length, clue, then 4 answers of
   (u8 length, text, article ref). The first answer is correct. The ref
-  is 4 bytes up to 98 and 6 from 2002; the parser picks the size that
-  makes the first record end where the next begins.
+  is 4 bytes up to 2000 and 6 from 2001. Specs are in `tools/ksy/`.
 - Text is code page 437 in 96, 2004 and 2005 (0xF8 degree, 0xE3 pi,
   0x9C pound) and Windows-1252 in 97 to 2002. 2005 adds HTML entities,
   some of them nonstandard (`&zbreve;` for z with caron). 97 and later
@@ -192,5 +191,5 @@ UI strings are RT_STRING resources 0x7149-0x717f in the exe.
 - 94 has `MINDMAZE.DB`/`.IDX` in the same folder: 36 u16 counts, then
   (u16 id, u32 offset) pairs. A record is as in 96 but with a u16 type
   and a u16 clue length.
-- `tools/mmz_1993.py` writes either bank as CSV (93 with the
+- `tools/mmz_questions.py` writes any bank as CSV (93 with the
   wrong-answer columns empty). The game cannot be built from these discs.

@@ -1,17 +1,12 @@
-"""Build data/items.csv, the text files and data/questions.csv from the CD files."""
+"""Build data/items.csv and the text files from the CD files."""
 import csv
 import html
 import io
-import re
 import struct
 from pe import PE
 import rsrc
 
 UI_IDS = range(0x7149, 0x7180)
-CATEGORIES = ("Physical Science and Technology", "Life Science", "Geography", "History", "Social Science",
-              "Religion and Philosophy", "Art, Language, and Literature", "Performing Arts",
-              "Sports, Hobbies, and Pets")
-ENTITIES = {"cbreve": "\u010d", "sbreve": "\u0161", "zbreve": "\u017e", "obreve": "\u014f", "Hcedil": "\u1e28"}
 MESSAGE_KEYS = (0x51D2B8, 0x51EFA0, 0x51EF80)
 FIRST_SPEAKER, NSPEAKERS = 7, 23
 
@@ -79,54 +74,3 @@ def build_texts(exe_bytes, rel, strings_bytes=None, pages=None):
     story = ["[%s]\n%s\n" % (n, _story_text(t)) for n, t in (pages or {}).items() if t]
     out["data/story.txt"] = "\n".join(story)
     return {k: v.encode("utf-8") for k, v in out.items()}
-
-
-QUESTION_HEADER = ("category", "level", "question", "answer", "wrong1", "wrong2", "wrong3")
-
-
-def _layout(db, o, ref):
-    n = struct.unpack_from("<I", db, o + 4)[0]
-    parts = [db[o + 8:o + 8 + n]]
-    o += 8 + n
-    for _ in range(4):
-        ln = db[o]
-        parts.append(db[o + 1:o + 1 + ln])
-        o += 1 + ln + ref
-    return [p.split(b"\0", 1)[0] for p in parts], o
-
-
-def plain(s):
-    for name, char in ENTITIES.items():
-        s = s.replace("&%s;" % name, char)
-    s = re.sub(r"</?(?:sub|sup|i|it|sc|scp|scap|date|dyear)/?>", "", s)
-    return html.unescape(s).replace("\xa0", " ").strip()
-
-
-def read_questions(db, idx):
-    counts = struct.unpack_from("<36I", idx, 0)
-    offs = struct.unpack_from("<%dI" % (2 * sum(counts)), idx, 144)[1::2]
-    first, second = sorted(offs)[:2]
-    ref = next(r for r in (4, 6) if _layout(db, first, r)[1] == second)
-    raw = [_layout(db, o, ref)[0] for o in offs]
-    # 97 to 2002 are Windows-1252, the others code page 437
-    text = b"".join(p for parts in raw for p in parts)
-    enc = "cp1252" if text.count(b"\xe9") > text.count(b"\x82") else "cp437"
-    rows, pos = [], 0
-    for b, c in enumerate(counts):
-        for parts in raw[pos:pos + c]:
-            rows.append([CATEGORIES[b // 4], b % 4 + 1]
-                        + [plain(p.decode(enc, "replace")) for p in parts])
-        pos += c
-    return rows
-
-
-def build_questions(db, idx):
-    return write_csv(read_questions(db, idx))
-
-
-def write_csv(rows, header=QUESTION_HEADER):
-    f = io.StringIO()
-    w = csv.writer(f, lineterminator="\r\n")
-    w.writerow(header)
-    w.writerows(rows)
-    return f.getvalue().encode("utf-8-sig")

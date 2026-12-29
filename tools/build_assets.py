@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["pillow", "numpy"]
+# dependencies = ["pillow", "numpy", "kaitaistruct>=0.11"]
 # ///
 """Convert the user's Encarta CD or DVD (96, 2002, 2004, 2005) into a MindMaze asset pack (see docs/FORMATS.md)."""
 import argparse
@@ -21,6 +21,7 @@ import mmz_img as img  # noqa: E402
 import mmz_fonts  # noqa: E402
 import mmz_launcher  # noqa: E402
 import mmz_ocr  # noqa: E402
+import mmz_questions as questions  # noqa: E402
 import mmz_theme93  # noqa: E402
 from releases import RELEASES, open_bag  # noqa: E402
 
@@ -143,8 +144,9 @@ def main():
     for rel, data in game.build_texts(exe, release, files.get(release.strings), pages).items():
         write(out, rel, data)
     mono = 2 if web else int(mono)
-    rows = game.read_questions(files[release.db], files[release.idx])
-    csv_bytes = mmz_banks.build(a.banks, mmz_banks.year(release.name), rows) if a.banks else game.write_csv(rows)
+    year = questions.year(release.name)
+    rows = questions.read(files[release.db], files[release.idx], year)
+    csv_bytes = mmz_banks.build(a.banks, year, rows) if a.banks else questions.write_csv(rows)
     write(out, "data/questions.csv", csv_bytes)
     if a.target != "mono":
         ext, data = img.app_icon(exe, web)

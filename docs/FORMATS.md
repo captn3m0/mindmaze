@@ -176,3 +176,12 @@ Without the column the game shows no edition choice. `make` passes
 The 465x185 rooms are scaled into the 636x301 scene with black bars. When the
 table is present, edition 1993 swaps to it and redecorates the maze. Which MIDI
 plays where is a guess, apart from GYPSY as the intro.
+
+## Kaitai Struct specs
+
+`tools/ksy/` has the [Kaitai Struct](https://kaitai.io/) specs of the
+question banks: `mindmaze_db` and `mindmaze_idx` for 94 to 2005, which
+take the edition's year, and `mindmaze_1993_qst` and `mindmaze_1993_ind`.
+The Python parsers generated from them are kept there too and used by
+`tools/mmz_questions.py`. After changing a spec run `make ksy`, which needs
+`kaitai-struct-compiler` 0.11 (or set `KSC=`).
