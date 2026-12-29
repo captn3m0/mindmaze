@@ -13,11 +13,10 @@ from pathlib import Path
 
 from kaitaistruct import BytesIO, KaitaiStream
 
-sys.path[:0] = [str(Path(__file__).resolve().parent / "ksy")]
-from mindmaze_1993_ind import Mindmaze1993Ind  # noqa: E402
-from mindmaze_1993_qst import Mindmaze1993Qst  # noqa: E402
-from mindmaze_db import MindmazeDb  # noqa: E402
-from mindmaze_idx import MindmazeIdx  # noqa: E402
+from ksy.mindmaze_1993_ind import Mindmaze1993Ind
+from ksy.mindmaze_1993_qst import Mindmaze1993Qst
+from ksy.mindmaze_db import MindmazeDb
+from ksy.mindmaze_idx import MindmazeIdx
 
 CATEGORIES = ("Physical Science and Technology", "Life Science", "Geography", "History", "Social Science",
               "Religion and Philosophy", "Art, Language, and Literature", "Performing Arts",

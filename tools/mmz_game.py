@@ -2,7 +2,7 @@
 import csv
 import html
 import io
-import struct
+from ksy.mindmaze_items import MindmazeItems
 from pe import PE
 import rsrc
 
@@ -30,11 +30,8 @@ def _ptr_list(p, va, n):
     return [p.u32(va + 4 * i) for i in range(n)]
 
 
-def _i32(p, va):
-    return struct.unpack("<i", struct.pack("<I", p.u32(va)))[0]
-
-
 ITEM_HEADER = ("group", "name", "x", "y", "left", "top", "right", "bottom", "zones", "click", "flags")
+ITEM_SIZE = 56
 GROUPS = ("doors", "floors", "ceilings", "walls", "characters", "furniture")
 
 
@@ -45,15 +42,13 @@ def build_items(exe_bytes, scale, rel):
     w.writerow(ITEM_HEADER)
     groups = zip(GROUPS, _ptr_list(p, rel.groups, 6), _ptr_list(p, rel.groups + 24, 6))
     for group, first, count in groups:
-        for i in range((first - rel.items) // 56, (first - rel.items) // 56 + count):
-            a = rel.items + 56 * i
-            name = _cstr(p, p.u32(a))
+        at = p.off(first)
+        for it in MindmazeItems.from_bytes(p.d[at:at + ITEM_SIZE * count]).items:
+            name = _cstr(p, it.ptr_name)
             if name.upper().endswith((".DI$", ".DIB")):
                 name = name[:-4]
-            zones = p.d[p.off(a + 40):p.off(a + 40) + 7]
-            ident = p.u32(a + 48)
-            w.writerow([group, name] + [rnd(_i32(p, a + k), scale) for k in (4, 8, 20, 24, 28, 32)]
-                       + [" ".join(str(z) for z in range(7) if zones[z]), ident >> 16, ident & 0xFFFF])
+            w.writerow([group, name] + [rnd(v, scale) for v in (it.x, it.y, it.left, it.top, it.right, it.bottom)]
+                       + [" ".join(str(z) for z in range(7) if it.zones[z]), it.click, it.flags])
     return f.getvalue().encode("utf-8-sig")
 
 

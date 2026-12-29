@@ -19,7 +19,7 @@ tool reads it from your ISO at build time.
 ## Containers
 
 - `MMBAG.M14`: WinHelp-style file system, magic 0x00035F3F, directory
-  B+ tree magic 0x293B (`tools/mvfs.py`).
+  B+ tree magic 0x293B (`tools/ksy/viewer_filesystem.ksy`).
 - `*.DI$`: KWAJ (method 3, LZ+Huffman) compressed 8-bit BMPs
   (`tools/kwaj.py`, byte-identical to libmspack). Cyan (0,255,255) is the
   transparent colour.
@@ -83,6 +83,7 @@ MSVC rand at 0x428468: `s = s*0x343fd + 0x269ec3; return (s>>16)&0x7fff`.
 
 ## Item table (0x51d600, 72 records of 56 bytes)
 
+Spec: `tools/ksy/mindmaze_items.ksy`.
 name ptr, x, y, 0, 0, hotspot left, top, right, bottom (relative), flag,
 7 zone bytes, pad, u32 (click id << 16 | flags), 0. Groups and counts at
 0x51e5c0/0x51e5d8: doors 5 (N, S, E, W, stairs), floors 4, ceilings 3,

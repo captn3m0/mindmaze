@@ -182,6 +182,8 @@ plays where is a guess, apart from GYPSY as the intro.
 `tools/ksy/` has the [Kaitai Struct](https://kaitai.io/) specs of the
 question banks: `mindmaze_db` and `mindmaze_idx` for 94 to 2005, which
 take the edition's year, and `mindmaze_1993_qst` and `mindmaze_1993_ind`.
-The Python parsers generated from them are kept there too and used by
-`tools/mmz_questions.py`. After changing a spec run `make ksy`, which needs
-`kaitai-struct-compiler` 0.11 (or set `KSC=`).
+Others cover the art archive (`viewer_filesystem`), the room items in the
+program (`mindmaze_items`) and the 1993 bitmaps (`ne_resources`). The Python
+parsers generated from them are kept there too and used by the tools.
+After changing a spec run `make ksy`, which needs `kaitai-struct-compiler`
+0.11 (or set `KSC=`).

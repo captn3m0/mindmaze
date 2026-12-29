@@ -9,6 +9,7 @@ from PIL import Image
 
 import mmz_game as game
 import mmz_img as img
+from ksy.ne_resources import NeResources
 
 SRC = "93/cd/ENCYC/MM/VBEXE"
 SCENE = (636, 301)
@@ -26,23 +27,16 @@ SUBJECTS = [(216, 33), (229, 31), (243, 32), (254, 39), (272, 34), (282, 35), (3
 
 def bitmaps(dll):
     """RT_BITMAP resources of a 16-bit NE file, as {id: RGB image}."""
-    ne = struct.unpack_from("<I", dll, 0x3C)[0]
-    at = ne + struct.unpack_from("<H", dll, ne + 0x24)[0]
-    shift = struct.unpack_from("<H", dll, at)[0]
-    at += 2
     out = {}
-    while kind := struct.unpack_from("<H", dll, at)[0]:
-        count = struct.unpack_from("<H", dll, at + 2)[0]
-        at += 8
-        for _ in range(count):
-            off, size, _, ident = struct.unpack_from("<4H", dll, at)
-            at += 12
-            if kind == 0x8002:
-                dib = dll[off << shift:(off + size) << shift]
-                head, bpp, used = struct.unpack_from("<I10xH16xI", dib)
-                bits = 14 + head + 4 * (used or (1 << bpp if bpp <= 8 else 0))
-                bmp = struct.pack("<2sIHHI", b"BM", 14 + len(dib), 0, 0, bits) + dib
-                out[ident & 0x7FFF] = Image.open(io.BytesIO(bmp)).convert("RGB")
+    for group in NeResources.from_bytes(dll).resource_table.groups:
+        if group.type_id != 0x8002:
+            continue
+        for res in group.resources:
+            dib = res.data
+            head, bpp, used = struct.unpack_from("<I10xH16xI", dib)
+            bits = 14 + head + 4 * (used or (1 << bpp if bpp <= 8 else 0))
+            bmp = struct.pack("<2sIHHI", b"BM", 14 + len(dib), 0, 0, bits) + dib
+            out[res.id & 0x7FFF] = Image.open(io.BytesIO(bmp)).convert("RGB")
     return out
 
 
